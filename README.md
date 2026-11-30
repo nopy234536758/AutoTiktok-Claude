@@ -17,7 +17,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | Path | Purpose |
 | --- | --- |
 | `CLAUDE.md` | Template of the conductor's rules: queue, one heavy task at a time, log, prudence, N1/N2/N3 levels, second brain, phones = human behaviour. Fill the `<...>` placeholders. |
-| `.claude/agents/` | 6 sub-agents: `sorter` (Haiku), `scriptwriter` (Opus), `fact-checker`, `editor` (N1/N2), `expert-editor` (N3, Opus), `archivist` (turns past sessions into recipes). |
+| `.claude/agents/` | 7 sub-agents: `sorter` (Haiku), `scriptwriter` (Opus), `fact-checker`, `editor` (N1/N2), `expert-editor` (N3, Opus), `archivist` (turns past sessions into recipes), `style-analyst` (turns a creator's reference videos into a recipe). |
 | `.claude/settings.json` | Sonnet by default, medium effort, `sudo` and `rm -rf` denied, busy/idle hooks for naps. |
 | `bin/jarvis` | Control command: `start`, `stop`, `restart`, `attach`, `status`, `nap`, `import`, `pair`, `save`. |
 | `bin/jarvis-loop` | Runs Claude Code with the Telegram channel in auto mode and restarts it if it stops. |
@@ -28,6 +28,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `install.sh` | One-shot installer (checks prerequisites, creates `config.env`, installs the Telegram plugin, git history, systemd units). |
 | `tools/phone/human.py` | Human-paced phone control for Android (adb) and iPhone (WDA): open an app by its icon, scroll the feed, switch account, type key by key, close; stops on captchas. |
 | `tools/iphone/` | `start_wda.sh` (start WebDriverAgent over USB), `wda.py` (tiny WDA client), `unlock.py` (passcode from a secret file). |
+| `tools/style/analyze_refs.py` | Measures reference videos: cuts (ffmpeg scene detection), shot lengths, loudness, words per second, transcript (optional faster-whisper), hook and shot frames. Used by `style-analyst`. |
 | `tools/localsend_send.py` | Send a file to a phone on your LAN with the LocalSend v2 protocol (stdlib only, optional client certificate for iOS). |
 | `tools/tiktok/clip_server.py` | ⚠️ Last-resort helper to put a whole text in an Android clipboard. **Not human behaviour**: pasting full captions looks like a bot to TikTok and can trigger captchas. Prefer typing key by key; use only if typing fails. |
 | `prompts/phones.md` | The brief to give every phone sub-agent. |
@@ -83,6 +84,19 @@ the `archivist` agent writes one recipe per video format from your past Claude C
 
 `.gitignore` keeps `brain/recipes/*` (except the README and index), `media/`, `config.env` and
 secrets out of git, so a public fork does not leak your know-how.
+
+## Copy a creator's art direction
+
+Send Jarvis 3 to 8 videos of a creator (links or files) and say "copy this style". The
+`style-analyst` agent downloads them with `yt-dlp` if it is installed (otherwise Jarvis asks you for
+the files), measures them (`tools/style/analyze_refs.py`: cuts, shot lengths, loudness, words per
+second, transcript, frames), looks at the frames (on-screen text, subtitle style, framing) and writes
+`brain/recipes/<format>.md` from `brain/templates/recipe.md`: hook, script structure, pacing, text and
+subtitles, voice, music and SFX, look, steps with N1/N2/N3 levels.
+
+The point is to **understand a style and get inspired**, not to re-upload someone else's content:
+references stay private in `media/references/` (git-ignored), and recipes describe techniques, never
+their footage, script, music or branding. Respect the platforms' terms and the creators' rights.
 
 ## Phones
 

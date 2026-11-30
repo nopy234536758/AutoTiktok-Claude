@@ -7,6 +7,12 @@ Usage (through the jarvis command):
   jarvis import --days 60     looks further back in time
   jarvis import --list        only prints the list
 
+One session at a time (what Jarvis uses when you say "import my session about X" on Telegram):
+  jarvis import --sessions                 lists past sessions (date, project, title, first message)
+  jarvis import --sessions --search "X"    only the sessions that mention X
+  jarvis import --sessions --json          same list as JSON (for Jarvis)
+  jarvis import --session 3f2a9c1b         imports that session (id or id prefix, comma-separated)
+
 For each chosen project, creates import/<project>/ with:
   INFO.md                  path, dates, folder contents, copied files
   files/                   CLAUDE.md, auto memory, agents, skills and commands of the project
@@ -42,6 +48,8 @@ SECRETS = [
      r"\1\2(secret masked)"),
 ]
 RE_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
+RE_CHANNEL = re.compile(r"</?channel\b[^>]*>")  # wrapper of messages received from Telegram
+TITLE_KEYS = (("custom-title", "customTitle"), ("summary", "summary"), ("ai-title", "aiTitle"))
 SUMMARY_START = "This session is being continued from a previous conversation"
 
 
@@ -336,12 +344,160 @@ def remember_dirs(paths):
     return everything
 
 
+# ── One session at a time ────────────────────────────────────────────────
+
+def first_user_text(obj):
+    msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
+    if (msg.get("role") or obj.get("type")) != "user" or obj.get("isMeta") or obj.get("isSidechain"):
+        return None
+    if obj.get("isCompactSummary"):
+        return None
+    for b in blocks(msg):
+        if b.get("type") != "text":
+            continue
+        t = RE_CHANNEL.sub("", RE_REMINDER.sub("", str(b.get("text", "")))).strip()
+        if t and not t.startswith(("<command-", "<local-command", "Caveat:", SUMMARY_START)):
+            return t
+    return None
+
+
+def describe_session(path, search=None):
+    """Date, title, first message and (optionally) whether the session mentions `search`."""
+    info = {"id": path.stem, "file": str(path), "start": None, "title": None,
+            "first": None, "messages": 0, "match": search is None, "cwd": None}
+    titles = {}
+    needle = search.lower() if search else None
+    for obj in read_jsonl(path):
+        if info["start"] is None and obj.get("timestamp"):
+            info["start"] = str(obj["timestamp"])
+        if info["cwd"] is None and obj.get("cwd"):
+            info["cwd"] = str(obj["cwd"])
+        for typ, key in TITLE_KEYS:
+            if obj.get("type") == typ and obj.get(key):
+                titles[typ] = str(obj[key])
+        t = first_user_text(obj)
+        if t:
+            info["messages"] += 1
+            if info["first"] is None:
+                info["first"] = t
+            if needle and not info["match"] and needle in t.lower():
+                info["match"] = True
+    for typ, _ in TITLE_KEYS:
+        if typ in titles:
+            info["title"] = titles[typ]
+            break
+    if needle and not info["match"] and info["title"] and needle in info["title"].lower():
+        info["match"] = True
+    info["first"] = mask(clip(info["first"] or "", 160)) or None
+    info["title"] = mask(clip(info["title"], 100)) if info["title"] else None
+    return info
+
+
+def scan_sessions(days, search=None, limit=30):
+    found = []
+    for p in scan_projects(days):
+        for s in p["sessions"]:
+            try:
+                mtime = s.stat().st_mtime
+            except OSError:
+                continue
+            if mtime < time.time() - days * 86400:
+                continue
+            d = describe_session(s, search)
+            if not d["match"] or d["messages"] == 0:
+                continue
+            d.update(project=d["cwd"] or p["path"], last=mtime,
+                     size=size(s.stat().st_size), _project=p)
+            found.append(d)
+    found.sort(key=lambda d: d["last"], reverse=True)
+    return found[:limit]
+
+
+def show_sessions(sessions, as_json):
+    if as_json:
+        out = [{k: v for k, v in d.items() if not k.startswith("_") and k != "file"} for d in sessions]
+        for d in out:
+            d["last"] = dt.datetime.fromtimestamp(d["last"]).strftime("%Y-%m-%d %H:%M")
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return
+    for i, d in enumerate(sessions, 1):
+        when = dt.datetime.fromtimestamp(d["last"]).strftime("%Y-%m-%d %H:%M")
+        print(f"[{i}] {d['id'][:8]} · {when} · {d['project']} · {d['messages']} message(s), {d['size']}")
+        if d["title"]:
+            print(f"     title: {d['title']}")
+        if d["first"]:
+            print(f"     first message: {d['first']}")
+
+
+def import_one_session(d, taken):
+    p = d["_project"]
+    when = (d["start"] or "")[:10] or dt.datetime.fromtimestamp(d["last"]).strftime("%Y-%m-%d")
+    label = d["title"] or d["first"] or Path(d["project"]).name
+    dest = IMPORT / folder_name(f"session-{when}-{' '.join(str(label).split()[:6])}", taken)
+    one = dict(p, sessions=[Path(d["file"])])
+    n, copied = import_project(one, dest)
+    with open(dest / "INFO.md", "a", encoding="utf-8") as f:
+        f.write(f"## Session\n\n- Id: {d['id']}\n- Title: {d['title'] or '(none)'}\n"
+                f"- First message: {d['first'] or '(none)'}\n")
+    return dest, copied
+
+
+def run_session_mode(args):
+    if args.session:
+        wanted = [w.strip().lower() for w in args.session.split(",") if w.strip()]
+        pool = scan_sessions(args.days, None, limit=10_000)
+        chosen = []
+        for w in wanted:
+            hits = [d for d in pool if d["id"].lower().startswith(w)]
+            if len(hits) != 1:
+                print(f"! \"{w}\": {'no session found' if not hits else 'ambiguous, give more characters'}"
+                      f" (look back further with --days 90)")
+                continue
+            if hits[0] not in chosen:
+                chosen.append(hits[0])
+        if not chosen:
+            return 1
+        IMPORT.mkdir(exist_ok=True)
+        taken = {x.name for x in IMPORT.iterdir() if x.is_dir()}
+        lines = []
+        for d in chosen:
+            dest, copied = import_one_session(d, taken)
+            lines.append(f"- `{dest.name}/` ← session {d['id'][:8]} of {d['project']} ({len(copied)} file(s) copied)")
+            print(f"✓ session {d['id'][:8]} → import/{dest.name}/")
+        remember_dirs([d["project"] for d in chosen])
+        readme = IMPORT / "README.md"
+        old = readme.read_text(encoding="utf-8") if readme.is_file() else "# Imported sessions\n\n"
+        readme.write_text(old.rstrip("\n") + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        print("\nNext step: the archivist turns these folders into recipes (brain/recipes/).")
+        return 0
+
+    sessions = scan_sessions(args.days, args.search, args.limit)
+    if not sessions:
+        what = f' mentioning "{args.search}"' if args.search else ""
+        if args.json:
+            print("[]")
+        else:
+            print(f"No session{what} in the last {args.days} days in {BASE}. Try --days 90.")
+        return 1
+    show_sessions(sessions, args.json)
+    if not args.json:
+        print("\nImport one with: jarvis import --session <id>")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Imports the memory of your Claude Code sessions into Jarvis.")
     ap.add_argument("--days", type=int, default=30, help="max age of the projects (default: 30 days)")
     ap.add_argument("--all", action="store_true", help="imports everything without asking")
     ap.add_argument("--list", action="store_true", help="only prints the list of projects")
+    ap.add_argument("--sessions", action="store_true", help="lists individual sessions instead of projects")
+    ap.add_argument("--search", help="with --sessions: only sessions whose title or messages contain this text")
+    ap.add_argument("--json", action="store_true", help="with --sessions: JSON output")
+    ap.add_argument("--limit", type=int, default=30, help="with --sessions: max sessions listed (default 30)")
+    ap.add_argument("--session", help="imports these sessions (ids or id prefixes, comma-separated)")
     args = ap.parse_args()
+    if args.sessions or args.session or args.search:
+        return run_session_mode(args)
 
     projects = scan_projects(args.days)
     if not projects:
