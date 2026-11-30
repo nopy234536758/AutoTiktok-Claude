@@ -1,160 +1,160 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-#  jarvis : pilote ton assistant Jarvis
+#  jarvis: control your Jarvis assistant
 #
-#    jarvis start                démarre Jarvis en fond (dans tmux)
-#    jarvis stop                 l'arrête
-#    jarvis restart              le redémarre à neuf
-#    jarvis attach               affiche sa console (Ctrl+B puis D pour la quitter)
-#    jarvis status               état, activité, tâche lourde, dernières siestes
-#    jarvis sieste               sieste si les conditions sont réunies (appelé par le minuteur)
-#    jarvis sieste --maintenant  force une sieste (sauf si une tâche lourde tourne)
-#    jarvis importer             récupère la mémoire de tes sessions Claude Code
-#    jarvis appairer <code>      relie ton compte Telegram à Jarvis (code envoyé par le bot)
-#    jarvis sauvegarder          enregistre l'état du studio dans l'historique git
+#    jarvis start                starts Jarvis in the background (inside tmux)
+#    jarvis stop                 stops it
+#    jarvis restart              restarts it fresh
+#    jarvis attach               shows its console (Ctrl+B then D to leave)
+#    jarvis status               state, activity, heavy task, last naps
+#    jarvis nap                  naps if the conditions are met (called by the timer)
+#    jarvis nap --now            forces a nap (unless a heavy task is running)
+#    jarvis import               imports the memory of your Claude Code sessions
+#    jarvis pair <code>          links your Telegram account to Jarvis (code sent by the bot)
+#    jarvis save                 records the studio's state in the git history
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 CONFIG="$STUDIO/config.env"
 if [[ ! -f "$CONFIG" ]]; then
-  echo "config.env introuvable : lance d'abord ./install.sh dans $STUDIO" >&2
+  echo "config.env not found: run ./install.sh in $STUDIO first" >&2
   exit 1
 fi
 # shellcheck source=/dev/null
 source "$CONFIG"
 
 SESSION="${JARVIS_SESSION:-jarvis}"
-ETAT_DIR="$STUDIO/.jarvis"
-ETAT="$ETAT_DIR/etat"
-VERROU="$ETAT_DIR/lourd.lock"
-JOURNAL_SIESTES="$ETAT_DIR/siestes.log"
-BOUCLE="$(printf '%q' "$STUDIO/bin/jarvis-boucle")"
+STATE_DIR="$STUDIO/.jarvis"
+STATE="$STATE_DIR/state"
+LOCK="$STATE_DIR/heavy.lock"
+NAP_LOG="$STATE_DIR/naps.log"
+LOOP="$(printf '%q' "$STUDIO/bin/jarvis-loop")"
 TMUX_BIN="${TMUX_BIN:-tmux}"
 export PATH="${JARVIS_PATH:-$PATH}"
-mkdir -p "$ETAT_DIR"
+mkdir -p "$STATE_DIR"
 
 t() { "$TMUX_BIN" "$@"; }
-en_marche() { t has-session -t "=$SESSION" 2>/dev/null; }
-maintenant() { date +%s; }
+running() { t has-session -t "=$SESSION" 2>/dev/null; }
+now() { date +%s; }
 
-ecrire_etat() {
-  printf '%s %s\n' "$1" "$(maintenant)" > "$ETAT.$$"
-  mv -f "$ETAT.$$" "$ETAT"
+write_state() {
+  printf '%s %s\n' "$1" "$(now)" > "$STATE.$$"
+  mv -f "$STATE.$$" "$STATE"
 }
 
-# Note une ligne dans le journal des siestes (sans répéter deux fois de suite le même message)
-noter() {
-  local derniere=""
-  [[ -f "$JOURNAL_SIESTES" ]] && derniere="$(tail -n 1 "$JOURNAL_SIESTES" | cut -c 22-)"
-  [[ "$derniere" == "$*" ]] && return 0
-  printf '%s  %s\n' "$(date '+%F %T')" "$*" >> "$JOURNAL_SIESTES"
-  if (( $(wc -l < "$JOURNAL_SIESTES") > 400 )); then
-    tail -n 200 "$JOURNAL_SIESTES" > "$JOURNAL_SIESTES.$$"
-    mv -f "$JOURNAL_SIESTES.$$" "$JOURNAL_SIESTES"
+# Appends a line to the nap log (without repeating the same message twice in a row)
+note() {
+  local last=""
+  [[ -f "$NAP_LOG" ]] && last="$(tail -n 1 "$NAP_LOG" | cut -c 22-)"
+  [[ "$last" == "$*" ]] && return 0
+  printf '%s  %s\n' "$(date '+%F %T')" "$*" >> "$NAP_LOG"
+  if (( $(wc -l < "$NAP_LOG") > 400 )); then
+    tail -n 200 "$NAP_LOG" > "$NAP_LOG.$$"
+    mv -f "$NAP_LOG.$$" "$NAP_LOG"
   fi
 }
 
-# Enregistre l'état du studio dans l'historique git (si git est installé)
-sauvegarder() {
+# Records the studio's state in the git history (if git is installed)
+save() {
   [[ -d "$STUDIO/.git" ]] && command -v git >/dev/null 2>&1 || return 0
   git -C "$STUDIO" add -A >/dev/null 2>&1 || return 0
   git -C "$STUDIO" -c user.name=Jarvis -c user.email=jarvis@localhost \
-    commit -qm "${1:-Sauvegarde auto} ($(date '+%F %H:%M'))" >/dev/null 2>&1 || true
+    commit -qm "${1:-Auto save} ($(date '+%F %H:%M'))" >/dev/null 2>&1 || true
 }
 
-# Vrai si une tâche lourde (lancée via bin/lourd) tient le verrou
-verrou_pris() { ! flock -n "$VERROU" true 2>/dev/null; }
+# True if a heavy task (started through bin/heavy) holds the lock
+lock_taken() { ! flock -n "$LOCK" true 2>/dev/null; }
 
-# Vrai si un programme lourd connu tourne (nom exact du programme : ffmpeg, rhubarb...)
-processus_lourd() {
-  [[ -n "${MOTIFS_LOURDS:-}" ]] && pgrep -x -- "$MOTIFS_LOURDS" >/dev/null 2>&1
+# True if a known heavy program is running (exact program name: ffmpeg, rhubarb...)
+heavy_process() {
+  [[ -n "${HEAVY_PATTERNS:-}" ]] && pgrep -x -- "$HEAVY_PATTERNS" >/dev/null 2>&1
 }
 
 cmd_start() {
-  if en_marche; then
-    echo "Jarvis tourne déjà (session tmux « $SESSION »)."
+  if running; then
+    echo "Jarvis is already running (tmux session \"$SESSION\")."
     return 0
   fi
-  ecrire_etat frais
-  t new-session -d -s "$SESSION" -x 220 -y 50 -c "$STUDIO" "$BOUCLE"
-  echo "Jarvis est lancé. Pour voir sa console : jarvis attach (puis Ctrl+B et D pour la quitter)."
+  write_state fresh
+  t new-session -d -s "$SESSION" -x 220 -y 50 -c "$STUDIO" "$LOOP"
+  echo "Jarvis is started. To see its console: jarvis attach (then Ctrl+B and D to leave)."
 }
 
 cmd_stop() {
-  if en_marche; then
+  if running; then
     t kill-session -t "=$SESSION"
-    echo "Jarvis est arrêté."
+    echo "Jarvis is stopped."
   else
-    echo "Jarvis ne tournait pas."
+    echo "Jarvis was not running."
   fi
 }
 
 cmd_attach() {
-  if ! en_marche; then
-    echo "Jarvis ne tourne pas. Lance-le avec : jarvis start" >&2
+  if ! running; then
+    echo "Jarvis is not running. Start it with: jarvis start" >&2
     exit 1
   fi
   exec "$TMUX_BIN" attach -t "=$SESSION"
 }
 
 cmd_status() {
-  if en_marche; then echo "Jarvis : en marche"; else echo "Jarvis : arrêté"; fi
-  local mot="" ts=""
-  if [[ -f "$ETAT" ]]; then read -r mot ts < "$ETAT" || true; fi
+  if running; then echo "Jarvis: running"; else echo "Jarvis: stopped"; fi
+  local word="" ts=""
+  if [[ -f "$STATE" ]]; then read -r word ts < "$STATE" || true; fi
   if [[ "$ts" =~ ^[0-9]+$ ]]; then
-    local libelle="$mot"
-    case "$mot" in
-      busy)  libelle="au travail" ;;
-      idle)  libelle="au repos" ;;
-      frais) libelle="tout frais (redémarré)" ;;
+    local label="$word"
+    case "$word" in
+      busy)  label="working" ;;
+      idle)  label="resting" ;;
+      fresh) label="fresh (restarted)" ;;
     esac
-    echo "Activité : $libelle depuis $(( ($(maintenant) - ts) / 60 )) min"
+    echo "Activity: $label for $(( ($(now) - ts) / 60 )) min"
   fi
-  if verrou_pris; then echo "Tâche lourde : en cours"; else echo "Tâche lourde : aucune"; fi
-  if [[ -s "$JOURNAL_SIESTES" ]]; then
-    echo "Dernières siestes :"
-    tail -n 3 "$JOURNAL_SIESTES" | sed 's/^/  /'
+  if lock_taken; then echo "Heavy task: running"; else echo "Heavy task: none"; fi
+  if [[ -s "$NAP_LOG" ]]; then
+    echo "Last naps:"
+    tail -n 3 "$NAP_LOG" | sed 's/^/  /'
   fi
 }
 
-cmd_sieste() {
+cmd_nap() {
   local force=0
-  [[ "${1:-}" == "--maintenant" ]] && force=1
-  en_marche || return 0
+  [[ "${1:-}" == "--now" ]] && force=1
+  running || return 0
 
-  local mot="" ts=""
-  if [[ -f "$ETAT" ]]; then read -r mot ts < "$ETAT" || true; fi
+  local word="" ts=""
+  if [[ -f "$STATE" ]]; then read -r word ts < "$STATE" || true; fi
 
   if (( ! force )); then
     [[ "$ts" =~ ^[0-9]+$ ]] || return 0
-    local age=$(( $(maintenant) - ts ))
-    local seuil=$(( ${SIESTE_MINUTES:-60} * 60 ))
-    local seuil_occupe=$(( ${OCCUPE_MAX_HEURES:-6} * 3600 ))
-    case "$mot" in
-      idle) (( age >= seuil )) || return 0 ;;
-      busy) (( age >= seuil_occupe )) || return 0 ;;  # filet de sécurité
-      *)    return 0 ;;                               # déjà tout frais
+    local age=$(( $(now) - ts ))
+    local threshold=$(( ${NAP_MINUTES:-60} * 60 ))
+    local busy_threshold=$(( ${BUSY_MAX_HOURS:-6} * 3600 ))
+    case "$word" in
+      idle) (( age >= threshold )) || return 0 ;;
+      busy) (( age >= busy_threshold )) || return 0 ;;  # safety net
+      *)    return 0 ;;                                 # already fresh
     esac
   fi
 
-  if verrou_pris; then noter "sieste reportée : tâche lourde en cours"; return 0; fi
-  if processus_lourd; then noter "sieste reportée : traitement lourd détecté"; return 0; fi
+  if lock_taken; then note "nap postponed: heavy task running"; return 0; fi
+  if heavy_process; then note "nap postponed: heavy processing detected"; return 0; fi
 
-  sauvegarder "Sauvegarde de sieste"
-  ecrire_etat frais
-  t respawn-pane -k -t "=$SESSION:" -c "$STUDIO" "$BOUCLE"
-  noter "sieste : redémarrage à neuf (état avant : ${mot:-inconnu})"
+  save "Nap save"
+  write_state fresh
+  t respawn-pane -k -t "=$SESSION:" -c "$STUDIO" "$LOOP"
+  note "nap: fresh restart (state before: ${word:-unknown})"
 }
 
-cmd_appairer() {
+cmd_pair() {
   local code="${1:-}"
   if [[ ! "$code" =~ ^[A-Za-z0-9_-]{4,16}$ ]]; then
-    echo "Utilisation : jarvis appairer <code>   (le code que le bot t'a envoyé sur Telegram)" >&2
+    echo "Usage: jarvis pair <code>   (the code the bot sent you on Telegram)" >&2
     exit 1
   fi
-  if ! en_marche; then
-    echo "Jarvis ne tourne pas. Lance-le d'abord : jarvis start" >&2
+  if ! running; then
+    echo "Jarvis is not running. Start it first: jarvis start" >&2
     exit 1
   fi
   t send-keys -t "=$SESSION:" -l "/telegram:access pair $code"
@@ -162,30 +162,30 @@ cmd_appairer() {
   sleep 4
   t send-keys -t "=$SESSION:" -l "/telegram:access policy allowlist"
   t send-keys -t "=$SESSION:" Enter
-  echo "Code envoyé. Vérifie avec « jarvis attach » que l'appairage est confirmé, puis écris-lui sur Telegram."
+  echo "Code sent. Check with \"jarvis attach\" that pairing is confirmed, then write to it on Telegram."
 }
 
 usage() {
   cat <<'EOF'
-Utilisation : jarvis <commande>
-  start                démarre Jarvis en fond
-  stop                 l'arrête
-  restart              le redémarre à neuf
-  attach               affiche sa console (Ctrl+B puis D pour la quitter)
-  status               état, activité, tâche lourde, dernières siestes
-  sieste [--maintenant]  sieste (redémarrage à neuf) si Jarvis se repose
-  importer [--tout]    récupère la mémoire de tes sessions Claude Code (voir README)
-  appairer <code>      relie ton compte Telegram (code envoyé par le bot)
-  sauvegarder          enregistre l'état du studio dans l'historique git
+Usage: jarvis <command>
+  start                starts Jarvis in the background
+  stop                 stops it
+  restart              restarts it fresh
+  attach               shows its console (Ctrl+B then D to leave)
+  status               state, activity, heavy task, last naps
+  nap [--now]          nap (fresh restart) if Jarvis is resting
+  import [--all]       imports the memory of your Claude Code sessions (see README)
+  pair <code>          links your Telegram account (code sent by the bot)
+  save                 records the studio's state in the git history
 EOF
 }
 
-cmd_importer() {
+cmd_import() {
   if ! command -v python3 >/dev/null 2>&1; then
-    echo "python3 est nécessaire pour l'import (sudo apt install python3)." >&2
+    echo "python3 is required for the import (sudo apt install python3)." >&2
     exit 1
   fi
-  exec python3 "$STUDIO/bin/importer-sessions" "$@"
+  exec python3 "$STUDIO/bin/import-sessions" "$@"
 }
 
 case "${1:-}" in
@@ -194,9 +194,9 @@ case "${1:-}" in
   restart) cmd_stop; sleep 1; cmd_start ;;
   attach)  cmd_attach ;;
   status)  cmd_status ;;
-  sieste)  cmd_sieste "${2:-}" ;;
-  importer) shift; cmd_importer "$@" ;;
-  appairer) cmd_appairer "${2:-}" ;;
-  sauvegarder) sauvegarder "Sauvegarde manuelle"; echo "État du studio enregistré." ;;
+  nap)     cmd_nap "${2:-}" ;;
+  import)  shift; cmd_import "$@" ;;
+  pair)    cmd_pair "${2:-}" ;;
+  save)    save "Manual save"; echo "Studio state recorded." ;;
   *)       usage ;;
 esac

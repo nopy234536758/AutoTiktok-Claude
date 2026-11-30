@@ -1,5 +1,5 @@
 [Unit]
-Description=Jarvis, assistant vidéo (Claude Code + Telegram)
+Description=Jarvis, video assistant (Claude Code + Telegram)
 After=network-online.target
 
 [Service]

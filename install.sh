@@ -1,196 +1,196 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────
-#  Installation de Jarvis (à lancer une seule fois)
-#  Utilisation :  cd AutoTiktok-Claude && ./install.sh
+#  Jarvis installer (run it once)
+#  Usage:  cd AutoTiktok-Claude && ./install.sh
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
 STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 cd "$STUDIO"
 
-vert()  { printf '\033[32m%s\033[0m\n' "$*"; }
-jaune() { printf '\033[33m%s\033[0m\n' "$*"; }
-rouge() { printf '\033[31m%s\033[0m\n' "$*"; }
+green()  { printf '\033[32m%s\033[0m\n' "$*"; }
+yellow() { printf '\033[33m%s\033[0m\n' "$*"; }
+red()    { printf '\033[31m%s\033[0m\n' "$*"; }
 
-echo "== Installation de Jarvis dans : $STUDIO"
+echo "== Installing Jarvis in: $STUDIO"
 echo
 
-# ── 1. Outils nécessaires ────────────────────────────────────
-trouver() { command -v "$1" 2>/dev/null || true; }
+# ── 1. Required tools ────────────────────────────────────────
+find_bin() { command -v "$1" 2>/dev/null || true; }
 
-CLAUDE_BIN="$(trouver claude)"
+CLAUDE_BIN="$(find_bin claude)"
 for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude"; do
   if [[ -z "$CLAUDE_BIN" && -x "$c" ]]; then CLAUDE_BIN="$c"; fi
 done
-BUN_BIN="$(trouver bun)"
+BUN_BIN="$(find_bin bun)"
 if [[ -z "$BUN_BIN" && -x "$HOME/.bun/bin/bun" ]]; then BUN_BIN="$HOME/.bun/bin/bun"; fi
-TMUX_BIN="$(trouver tmux)"
+TMUX_BIN="$(find_bin tmux)"
 
-manque=()
-[[ -n "$CLAUDE_BIN" ]] || manque+=("Claude Code (commande claude)")
-[[ -n "$BUN_BIN" ]]    || manque+=("Bun")
-[[ -n "$TMUX_BIN" ]]   || manque+=("tmux")
-command -v flock >/dev/null 2>&1 || manque+=("flock (paquet util-linux)")
-if (( ${#manque[@]} > 0 )); then
-  rouge "Il manque : ${manque[*]}"
-  echo "Installe-les (voir README.md, section « Prérequis »), puis relance ./install.sh"
+missing=()
+[[ -n "$CLAUDE_BIN" ]] || missing+=("Claude Code (claude command)")
+[[ -n "$BUN_BIN" ]]    || missing+=("Bun")
+[[ -n "$TMUX_BIN" ]]   || missing+=("tmux")
+command -v flock >/dev/null 2>&1 || missing+=("flock (util-linux package)")
+if (( ${#missing[@]} > 0 )); then
+  red "Missing: ${missing[*]}"
+  echo "Install them (see README.md, \"Prerequisites\" section), then run ./install.sh again"
   exit 1
 fi
-vert "✓ claude, bun, tmux et flock trouvés"
+green "✓ claude, bun, tmux and flock found"
 
-# Version de Claude Code
-version_min() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }  # vrai si $1 <= $2
+# Claude Code version
+version_le() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }  # true if $1 <= $2
 version="$("$CLAUDE_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
 if [[ -z "$version" ]]; then
-  jaune "! Impossible de lire la version de Claude Code (on continue)"
-elif ! version_min 2.1.80 "$version"; then
-  rouge "Claude Code $version est trop ancien pour Telegram (il faut au moins 2.1.80). Lance : claude update"
+  yellow "! Could not read the Claude Code version (continuing)"
+elif ! version_le 2.1.80 "$version"; then
+  red "Claude Code $version is too old for Telegram (2.1.80 minimum). Run: claude update"
   exit 1
-elif ! version_min 2.1.288 "$version"; then
-  jaune "! Claude Code $version : fais « claude update » pour profiter de tous les réglages d'économie"
+elif ! version_le 2.1.288 "$version"; then
+  yellow "! Claude Code $version: run \"claude update\" to get all the token-saving settings"
 else
-  vert "✓ Claude Code $version"
+  green "✓ Claude Code $version"
 fi
 
-# ── 2. Réglages (config.env) ─────────────────────────────────
-CHEMIN="$PATH"
+# ── 2. Settings (config.env) ─────────────────────────────────
+SEARCH_PATH="$PATH"
 for d in "$(dirname "$BUN_BIN")" "$(dirname "$CLAUDE_BIN")"; do
-  case ":$CHEMIN:" in *":$d:"*) ;; *) CHEMIN="$d:$CHEMIN" ;; esac
+  case ":$SEARCH_PATH:" in *":$d:"*) ;; *) SEARCH_PATH="$d:$SEARCH_PATH" ;; esac
 done
 
 if [[ -f config.env ]]; then
-  jaune "! config.env existe déjà : je le garde (supprime-le pour le recréer)"
+  yellow "! config.env already exists: keeping it (delete it to recreate it)"
 else
   {
-    echo "# Réglages de Jarvis. Après une modification : jarvis restart"
+    echo "# Jarvis settings. After a change: jarvis restart"
     printf 'CLAUDE_BIN=%q\n' "$CLAUDE_BIN"
     printf 'TMUX_BIN=%q\n' "$TMUX_BIN"
-    printf 'JARVIS_PATH=%q\n' "$CHEMIN"
+    printf 'JARVIS_PATH=%q\n' "$SEARCH_PATH"
     echo
-    echo "# Nom de la session tmux"
+    echo "# tmux session name"
     echo "JARVIS_SESSION=jarvis"
-    echo "# Sieste : redémarrage à neuf après X minutes de repos (économise des tokens)"
-    echo "SIESTE_MINUTES=60"
-    echo "# Filet de sécurité si Jarvis reste « au travail » sans aucune activité (en heures)"
-    echo "OCCUPE_MAX_HEURES=6"
-    echo "# 1 = Jarvis visible aussi dans l'app Claude (onglet Code), 0 = Telegram seulement"
+    echo "# Nap: fresh restart after X minutes idle (saves tokens)"
+    echo "NAP_MINUTES=60"
+    echo "# Safety net if Jarvis stays \"busy\" without any activity (hours)"
+    echo "BUSY_MAX_HOURS=6"
+    echo "# 1 = Jarvis also visible in the Claude app (Code tab), 0 = Telegram only"
     echo "REMOTE_CONTROL=1"
-    echo "NOM_REMOTE=Jarvis"
-    echo "# Noms des programmes lourds : pas de sieste tant qu'un de ceux-là tourne"
-    echo "# (les tâches lancées via bin/lourd sont protégées de toute façon)"
-    echo "MOTIFS_LOURDS='ffmpeg|ffprobe|rhubarb|whisperx|auto-editor'"
-    echo "# Token du bot Telegram (donné par @BotFather). Secret : ne le partage jamais."
+    echo "REMOTE_NAME=Jarvis"
+    echo "# Names of heavy programs: no nap while one of them runs"
+    echo "# (tasks started through bin/heavy are protected anyway)"
+    echo "HEAVY_PATTERNS='ffmpeg|ffprobe|rhubarb|whisperx|auto-editor'"
+    echo "# Telegram bot token (from @BotFather). Secret: never share it."
     echo "TELEGRAM_BOT_TOKEN="
     echo
-    echo "# ── Téléphones (facultatif, voir README) ──"
-    echo "# Dossier des secrets (codes de déverrouillage…), hors du dépôt, chmod 700"
+    echo "# ── Phones (optional, see README) ──"
+    echo "# Folder for secrets (unlock codes…), outside the repo, chmod 700"
     echo "SECRETS_DIR=\$HOME/.local/share/autotiktok-secrets"
-    echo "# Android : numéro de série adb (commande « adb devices »)"
+    echo "# Android: adb serial number (see \"adb devices\")"
     echo "ANDROID_SERIAL="
-    echo "# iPhone : chemin de pymobiledevice3 et bundle id du runner WebDriverAgent"
+    echo "# iPhone: path to pymobiledevice3 and bundle id of the WebDriverAgent runner"
     echo "PMD3=pymobiledevice3"
     echo "WDA_BUNDLE="
   } > config.env
-  vert "✓ config.env créé"
+  green "✓ config.env created"
 fi
 chmod 600 config.env
 
-# Token du bot : variable JARVIS_TELEGRAM_TOKEN, ou question si on est au clavier
-jeton="${JARVIS_TELEGRAM_TOKEN:-}"
-if [[ -z "$jeton" ]] && ! grep -qE '^TELEGRAM_BOT_TOKEN=.+' config.env && [[ -t 0 ]]; then
+# Bot token: JARVIS_TELEGRAM_TOKEN variable, or a prompt if someone is at the keyboard
+token="${JARVIS_TELEGRAM_TOKEN:-}"
+if [[ -z "$token" ]] && ! grep -qE '^TELEGRAM_BOT_TOKEN=.+' config.env && [[ -t 0 ]]; then
   echo
-  read -r -s -p "Colle le token de ton bot Telegram (ou Entrée pour le faire plus tard) : " jeton || true
+  read -r -s -p "Paste your Telegram bot token (or Enter to do it later): " token || true
   echo
 fi
-if [[ -n "$jeton" ]]; then
-  { grep -v '^TELEGRAM_BOT_TOKEN=' config.env; printf 'TELEGRAM_BOT_TOKEN=%q\n' "$jeton"; } > config.env.tmp
+if [[ -n "$token" ]]; then
+  { grep -v '^TELEGRAM_BOT_TOKEN=' config.env; printf 'TELEGRAM_BOT_TOKEN=%q\n' "$token"; } > config.env.tmp
   mv -f config.env.tmp config.env && chmod 600 config.env
-  vert "✓ Token Telegram enregistré dans config.env"
+  green "✓ Telegram token saved in config.env"
 fi
 
-# ── 3. Dossiers et droits ────────────────────────────────────
-chmod +x bin/jarvis bin/jarvis-boucle bin/jarvis-hook bin/lourd bin/importer-sessions
-mkdir -p .jarvis corbeille medias cerveau
+# ── 3. Folders and permissions ───────────────────────────────
+chmod +x bin/jarvis bin/jarvis-loop bin/jarvis-hook bin/heavy bin/import-sessions
+mkdir -p .jarvis trash media brain
 mkdir -p "$HOME/.local/share/autotiktok-secrets" && chmod 700 "$HOME/.local/share/autotiktok-secrets"
-if ! grep -q "Jarvis installé" cerveau/journal.md 2>/dev/null; then
-  echo "- $(date +%F) : Jarvis installé." >> cerveau/journal.md
+if ! grep -q "Jarvis installed" brain/log.md 2>/dev/null; then
+  echo "- $(date +%F): Jarvis installed." >> brain/log.md
 fi
-vert "✓ Dossiers prêts"
+green "✓ Folders ready"
 
-# ── 3b. Plugin Telegram officiel ─────────────────────────────
-journal_plugin="$STUDIO/.jarvis/plugin-telegram.log"
-if timeout 180 "$CLAUDE_BIN" plugin install telegram@claude-plugins-official --scope user </dev/null >"$journal_plugin" 2>&1 \
-   || timeout 180 "$CLAUDE_BIN" plugin install telegram --marketplace anthropics/claude-plugins-official --scope user </dev/null >>"$journal_plugin" 2>&1; then
-  vert "✓ Plugin Telegram installé"
+# ── 3b. Official Telegram plugin ─────────────────────────────
+plugin_log="$STUDIO/.jarvis/plugin-telegram.log"
+if timeout 180 "$CLAUDE_BIN" plugin install telegram@claude-plugins-official --scope user </dev/null >"$plugin_log" 2>&1 \
+   || timeout 180 "$CLAUDE_BIN" plugin install telegram --marketplace anthropics/claude-plugins-official --scope user </dev/null >>"$plugin_log" 2>&1; then
+  green "✓ Telegram plugin installed"
 else
-  jaune "! Plugin Telegram pas installé automatiquement (détails : .jarvis/plugin-telegram.log)."
-  echo "    Lance « claude » et tape : /plugin install telegram@claude-plugins-official"
+  yellow "! Telegram plugin not installed automatically (details: .jarvis/plugin-telegram.log)."
+  echo "    Run \"claude\" and type: /plugin install telegram@claude-plugins-official"
 fi
 
-# ── 3c. Historique (git) : chaque changement est réversible ──
+# ── 3c. History (git): every change can be undone ────────────
 if command -v git >/dev/null 2>&1; then
   if [[ ! -d .git ]]; then
-    [[ -f .gitignore ]] || printf '%s\n' "medias/" "corbeille/" "import/" ".jarvis/" "config.env" "config.env.tmp" \
+    [[ -f .gitignore ]] || printf '%s\n' "media/" "trash/" "import/" ".jarvis/" "config.env" "config.env.tmp" \
       "*.mp4" "*.mov" "*.mkv" "*.wav" "*.mp3" > .gitignore
     git init -q
     git config user.name "Jarvis"
     git config user.email "jarvis@localhost"
-    git add -A && git commit -qm "Installation de Jarvis" >/dev/null
-    vert "✓ Historique git créé (« annule le dernier changement » devient possible)"
+    git add -A && git commit -qm "Jarvis installation" >/dev/null
+    green "✓ git history created (\"undo the last change\" becomes possible)"
   else
-    vert "✓ Historique git déjà en place"
+    green "✓ git history already in place"
   fi
 else
-  jaune "! git absent : pas d'historique des changements (sudo apt install git pour l'activer)"
+  yellow "! git missing: no change history (sudo apt install git to enable it)"
 fi
 
-# ── 4. Commande « jarvis » ───────────────────────────────────
+# ── 4. "jarvis" command ──────────────────────────────────────
 mkdir -p "$HOME/.local/bin"
 ln -sf "$STUDIO/bin/jarvis" "$HOME/.local/bin/jarvis"
 case ":$PATH:" in
-  *":$HOME/.local/bin:"*) vert "✓ Commande « jarvis » disponible" ;;
+  *":$HOME/.local/bin:"*) green "✓ \"jarvis\" command available" ;;
   *)
-    jaune "! Pour taper « jarvis » de partout, ajoute ~/.local/bin à ton PATH :"
+    yellow "! To type \"jarvis\" from anywhere, add ~/.local/bin to your PATH:"
     echo "    echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc && source ~/.bashrc"
     ;;
 esac
 
-# ── 5. Démarrage automatique + siestes (systemd) ─────────────
+# ── 5. Autostart + naps (systemd) ────────────────────────────
 if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
-  unites="$HOME/.config/systemd/user"
-  mkdir -p "$unites"
+  units="$HOME/.config/systemd/user"
+  mkdir -p "$units"
   for f in systemd/*; do
-    contenu="$(cat "$f")"
-    printf '%s\n' "${contenu//@STUDIO@/$STUDIO}" > "$unites/$(basename "$f")"
+    content="$(cat "$f")"
+    printf '%s\n' "${content//@STUDIO@/$STUDIO}" > "$units/$(basename "$f")"
   done
   if systemctl --user daemon-reload \
-     && systemctl --user enable --now jarvis-sieste.timer >/dev/null 2>&1 \
+     && systemctl --user enable --now jarvis-nap.timer >/dev/null 2>&1 \
      && systemctl --user enable jarvis.service >/dev/null 2>&1; then
-    vert "✓ Démarrage automatique et siestes activés (systemd)"
+    green "✓ Autostart and naps enabled (systemd)"
   else
-    jaune "! systemd n'a pas pu tout activer. Essaie à la main :"
-    echo "    systemctl --user enable --now jarvis-sieste.timer && systemctl --user enable jarvis.service"
+    yellow "! systemd could not enable everything. Try by hand:"
+    echo "    systemctl --user enable --now jarvis-nap.timer && systemctl --user enable jarvis.service"
   fi
 else
-  jaune "! systemd utilisateur indisponible. Ajoute ces deux lignes avec « crontab -e » :"
+  yellow "! User systemd unavailable. Add these two lines with \"crontab -e\":"
   echo "    @reboot $STUDIO/bin/jarvis start"
-  echo "    */5 * * * * $STUDIO/bin/jarvis sieste"
+  echo "    */5 * * * * $STUDIO/bin/jarvis nap"
 fi
 
-# ── 6. Bloquer Fable (optionnel) ─────────────────────────────
+# ── 6. Hide Fable (optional) ─────────────────────────────────
 echo
-reponse="${JARVIS_BLOQUER_FABLE:-}"
-if [[ -z "$reponse" ]]; then
+answer="${JARVIS_BLOCK_FABLE:-}"
+if [[ -z "$answer" ]]; then
   if [[ -t 0 ]]; then
-    read -r -p "Retirer Fable du choix des modèles dans TOUS tes Claude Code (recommandé) ? [O/n] " reponse || true
-    reponse="${reponse:-o}"
+    read -r -p "Remove Fable from the model picker in ALL your Claude Code installs (recommended)? [Y/n] " answer || true
+    answer="${answer:-y}"
   else
-    reponse="n"
+    answer="n"
   fi
 fi
-case "$reponse" in
+case "$answer" in
   [nN]*)
-    echo "Fable reste disponible ailleurs (Jarvis, lui, ne l'utilise jamais)." ;;
+    echo "Fable stays available elsewhere (Jarvis itself never uses it)." ;;
   *)
     if command -v python3 >/dev/null 2>&1; then
       python3 - "$HOME/.claude/settings.json" <<'PY'
@@ -198,43 +198,43 @@ import json, os, shutil, sys
 p = sys.argv[1]
 os.makedirs(os.path.dirname(p), exist_ok=True)
 data = {}
-existait = os.path.exists(p)
-if existait:
+existed = os.path.exists(p)
+if existed:
     try:
         with open(p, encoding="utf-8") as f:
             data = json.load(f)
     except Exception:
-        print("! ~/.claude/settings.json illisible : je n'y touche pas.")
+        print("! ~/.claude/settings.json is unreadable: leaving it alone.")
         sys.exit(0)
-    if not os.path.exists(p + ".avant-jarvis"):
-        shutil.copy2(p, p + ".avant-jarvis")
+    if not os.path.exists(p + ".before-jarvis"):
+        shutil.copy2(p, p + ".before-jarvis")
 if not isinstance(data, dict):
-    print("! ~/.claude/settings.json a un format inattendu : je n'y touche pas.")
+    print("! ~/.claude/settings.json has an unexpected format: leaving it alone.")
     sys.exit(0)
 data["availableModels"] = ["opus", "sonnet", "haiku"]
 with open(p, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
     f.write("\n")
-print("✓ Fable retiré du sélecteur de modèles"
-      + (" (ancienne version : ~/.claude/settings.json.avant-jarvis)" if existait else ""))
+print("✓ Fable removed from the model picker"
+      + (" (previous version: ~/.claude/settings.json.before-jarvis)" if existed else ""))
 PY
     else
-      jaune "! python3 absent : ajoute toi-même \"availableModels\": [\"opus\", \"sonnet\", \"haiku\"] dans ~/.claude/settings.json"
+      yellow "! python3 missing: add \"availableModels\": [\"opus\", \"sonnet\", \"haiku\"] to ~/.claude/settings.json yourself"
     fi
     ;;
 esac
 
-# ── 7. La suite ──────────────────────────────────────────────
+# ── 7. Next steps ────────────────────────────────────────────
 echo
-vert "Installation terminée ! La suite (détaillée dans README.md) :"
+green "Installation finished! Next steps (detailed in README.md):"
 if ! grep -qE '^TELEGRAM_BOT_TOKEN=.+' config.env; then
-  echo "  0. Crée ton bot avec @BotFather (/newbot) sur Telegram, puis relance ./install.sh pour coller le token."
+  echo "  0. Create your bot with @BotFather (/newbot) on Telegram, then run ./install.sh again to paste the token."
 fi
 cat <<'EOF'
-  1. jarvis start   puis   jarvis attach   : accepte les questions du premier démarrage,
-     puis quitte la console avec Ctrl+B puis D (Jarvis continue de tourner).
-  2. Envoie un message à ton bot sur Telegram : il te répond avec un code.
-  3. jarvis appairer <code>   : seul ton compte pourra lui parler.
-  4. jarvis importer   puis   jarvis restart   : il récupère la mémoire de tes sessions.
-  5. Ouvre le dossier « cerveau » dans Obsidian (Ouvrir un dossier comme coffre).
+  1. jarvis start   then   jarvis attach   : accept the first-run questions,
+     then leave the console with Ctrl+B then D (Jarvis keeps running).
+  2. Send a message to your bot on Telegram: it replies with a code.
+  3. jarvis pair <code>   : only your account will be able to talk to it.
+  4. jarvis import   then   jarvis restart   : it picks up the memory of your sessions.
+  5. Open the "brain" folder in Obsidian (Open folder as vault).
 EOF

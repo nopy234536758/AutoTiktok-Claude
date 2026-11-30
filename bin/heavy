@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# heavy <command> [arguments...]
+# Runs a heavy command (render, lipsync, transcription...) ONE AT A TIME.
+# If another heavy task is already running, waits for its turn. Runs at low priority
+# so the PC stays usable. With pipes: heavy bash -c 'cmd1 | cmd2'
+set -uo pipefail
+
+STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+LOCK="$STUDIO/.jarvis/heavy.lock"
+mkdir -p "$STUDIO/.jarvis"
+
+if (( $# == 0 )); then
+  echo "Usage: heavy <command> [arguments...]" >&2
+  exit 2
+fi
+
+if ! flock -n "$LOCK" true 2>/dev/null; then
+  echo "[heavy] Another heavy task is running: waiting for my turn…" >&2
+fi
+exec flock "$LOCK" nice -n 10 "$@"

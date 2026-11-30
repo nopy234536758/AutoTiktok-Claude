@@ -1,0 +1,6 @@
+[Unit]
+Description=Jarvis: nap if the assistant has been resting for a long time
+
+[Service]
+Type=oneshot
+ExecStart="@STUDIO@/bin/jarvis" nap

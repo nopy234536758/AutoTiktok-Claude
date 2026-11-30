@@ -1,6 +1,0 @@
-[Unit]
-Description=Jarvis : sieste si l'assistant se repose depuis longtemps
-
-[Service]
-Type=oneshot
-ExecStart="@STUDIO@/bin/jarvis" sieste

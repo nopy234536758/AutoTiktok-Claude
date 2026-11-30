@@ -8,14 +8,14 @@ secrets/
 .claude/settings.local.json
 
 # Heavy or personal content
-medias/
-corbeille/
+media/
+trash/
 import/
 .jarvis/
 .impeccable/
-cerveau/recettes/*
-!cerveau/recettes/README.md
-!cerveau/recettes/index.md
+brain/recipes/*
+!brain/recipes/README.md
+!brain/recipes/index.md
 
 # Media
 *.mp4
