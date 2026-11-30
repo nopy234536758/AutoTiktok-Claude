@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# lourd <commande> [arguments...]
+# Exécute une commande lourde (rendu, lipsync, transcription...) UNE SEULE À LA FOIS.
+# Si une autre tâche lourde tourne déjà, attend son tour. Tourne en priorité basse
+# pour que le PC reste utilisable. Avec des tubes : lourd bash -c 'cmd1 | cmd2'
+set -uo pipefail
+
+STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+VERROU="$STUDIO/.jarvis/lourd.lock"
+mkdir -p "$STUDIO/.jarvis"
+
+if (( $# == 0 )); then
+  echo "Utilisation : lourd <commande> [arguments...]" >&2
+  exit 2
+fi
+
+if ! flock -n "$VERROU" true 2>/dev/null; then
+  echo "[lourd] Une autre tâche lourde tourne : j'attends mon tour…" >&2
+fi
+exec flock "$VERROU" nice -n 10 "$@"

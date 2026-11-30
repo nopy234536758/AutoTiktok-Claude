@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Appelé par Claude Code (hooks) : note si Jarvis est au travail (busy) ou au repos (idle).
+# Sert au système de sieste. Ne doit jamais échouer ni rien afficher.
+mot="${1:-busy}"
+racine="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
+dossier="$racine/.jarvis"
+timeout 2 cat > /dev/null 2>&1 || true
+mkdir -p "$dossier" 2>/dev/null || exit 0
+printf '%s %s\n' "$mot" "$(date +%s)" > "$dossier/etat.$$" 2>/dev/null \
+  && mv -f "$dossier/etat.$$" "$dossier/etat" 2>/dev/null
+exit 0

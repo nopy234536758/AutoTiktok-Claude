@@ -1,0 +1,12 @@
+[Unit]
+Description=Jarvis, assistant vidéo (Claude Code + Telegram)
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart="@STUDIO@/bin/jarvis" start
+ExecStop="@STUDIO@/bin/jarvis" stop
+
+[Install]
+WantedBy=default.target

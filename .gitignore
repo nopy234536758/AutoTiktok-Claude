@@ -1,0 +1,33 @@
+# Secrets and local settings
+config.env
+config.env.tmp
+.env
+*.pem
+*.key
+secrets/
+.claude/settings.local.json
+
+# Heavy or personal content
+medias/
+corbeille/
+import/
+.jarvis/
+.impeccable/
+cerveau/recettes/*
+!cerveau/recettes/README.md
+!cerveau/recettes/index.md
+
+# Media
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.oga
+*.png
+*.jpg
+
+# Python / logs
+__pycache__/
+*.pyc
+*.log

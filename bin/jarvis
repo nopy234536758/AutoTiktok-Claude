@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────────────
+#  jarvis : pilote ton assistant Jarvis
+#
+#    jarvis start                démarre Jarvis en fond (dans tmux)
+#    jarvis stop                 l'arrête
+#    jarvis restart              le redémarre à neuf
+#    jarvis attach               affiche sa console (Ctrl+B puis D pour la quitter)
+#    jarvis status               état, activité, tâche lourde, dernières siestes
+#    jarvis sieste               sieste si les conditions sont réunies (appelé par le minuteur)
+#    jarvis sieste --maintenant  force une sieste (sauf si une tâche lourde tourne)
+#    jarvis importer             récupère la mémoire de tes sessions Claude Code
+#    jarvis appairer <code>      relie ton compte Telegram à Jarvis (code envoyé par le bot)
+#    jarvis sauvegarder          enregistre l'état du studio dans l'historique git
+# ─────────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+CONFIG="$STUDIO/config.env"
+if [[ ! -f "$CONFIG" ]]; then
+  echo "config.env introuvable : lance d'abord ./install.sh dans $STUDIO" >&2
+  exit 1
+fi
+# shellcheck source=/dev/null
+source "$CONFIG"
+
+SESSION="${JARVIS_SESSION:-jarvis}"
+ETAT_DIR="$STUDIO/.jarvis"
+ETAT="$ETAT_DIR/etat"
+VERROU="$ETAT_DIR/lourd.lock"
+JOURNAL_SIESTES="$ETAT_DIR/siestes.log"
+BOUCLE="$(printf '%q' "$STUDIO/bin/jarvis-boucle")"
+TMUX_BIN="${TMUX_BIN:-tmux}"
+export PATH="${JARVIS_PATH:-$PATH}"
+mkdir -p "$ETAT_DIR"
+
+t() { "$TMUX_BIN" "$@"; }
+en_marche() { t has-session -t "=$SESSION" 2>/dev/null; }
+maintenant() { date +%s; }
+
+ecrire_etat() {
+  printf '%s %s\n' "$1" "$(maintenant)" > "$ETAT.$$"
+  mv -f "$ETAT.$$" "$ETAT"
+}
+
+# Note une ligne dans le journal des siestes (sans répéter deux fois de suite le même message)
+noter() {
+  local derniere=""
+  [[ -f "$JOURNAL_SIESTES" ]] && derniere="$(tail -n 1 "$JOURNAL_SIESTES" | cut -c 22-)"
+  [[ "$derniere" == "$*" ]] && return 0
+  printf '%s  %s\n' "$(date '+%F %T')" "$*" >> "$JOURNAL_SIESTES"
+  if (( $(wc -l < "$JOURNAL_SIESTES") > 400 )); then
+    tail -n 200 "$JOURNAL_SIESTES" > "$JOURNAL_SIESTES.$$"
+    mv -f "$JOURNAL_SIESTES.$$" "$JOURNAL_SIESTES"
+  fi
+}
+
+# Enregistre l'état du studio dans l'historique git (si git est installé)
+sauvegarder() {
+  [[ -d "$STUDIO/.git" ]] && command -v git >/dev/null 2>&1 || return 0
+  git -C "$STUDIO" add -A >/dev/null 2>&1 || return 0
+  git -C "$STUDIO" -c user.name=Jarvis -c user.email=jarvis@localhost \
+    commit -qm "${1:-Sauvegarde auto} ($(date '+%F %H:%M'))" >/dev/null 2>&1 || true
+}
+
+# Vrai si une tâche lourde (lancée via bin/lourd) tient le verrou
+verrou_pris() { ! flock -n "$VERROU" true 2>/dev/null; }
+
+# Vrai si un programme lourd connu tourne (nom exact du programme : ffmpeg, rhubarb...)
+processus_lourd() {
+  [[ -n "${MOTIFS_LOURDS:-}" ]] && pgrep -x -- "$MOTIFS_LOURDS" >/dev/null 2>&1
+}
+
+cmd_start() {
+  if en_marche; then
+    echo "Jarvis tourne déjà (session tmux « $SESSION »)."
+    return 0
+  fi
+  ecrire_etat frais
+  t new-session -d -s "$SESSION" -x 220 -y 50 -c "$STUDIO" "$BOUCLE"
+  echo "Jarvis est lancé. Pour voir sa console : jarvis attach (puis Ctrl+B et D pour la quitter)."
+}
+
+cmd_stop() {
+  if en_marche; then
+    t kill-session -t "=$SESSION"
+    echo "Jarvis est arrêté."
+  else
+    echo "Jarvis ne tournait pas."
+  fi
+}
+
+cmd_attach() {
+  if ! en_marche; then
+    echo "Jarvis ne tourne pas. Lance-le avec : jarvis start" >&2
+    exit 1
+  fi
+  exec "$TMUX_BIN" attach -t "=$SESSION"
+}
+
+cmd_status() {
+  if en_marche; then echo "Jarvis : en marche"; else echo "Jarvis : arrêté"; fi
+  local mot="" ts=""
+  if [[ -f "$ETAT" ]]; then read -r mot ts < "$ETAT" || true; fi
+  if [[ "$ts" =~ ^[0-9]+$ ]]; then
+    local libelle="$mot"
+    case "$mot" in
+      busy)  libelle="au travail" ;;
+      idle)  libelle="au repos" ;;
+      frais) libelle="tout frais (redémarré)" ;;
+    esac
+    echo "Activité : $libelle depuis $(( ($(maintenant) - ts) / 60 )) min"
+  fi
+  if verrou_pris; then echo "Tâche lourde : en cours"; else echo "Tâche lourde : aucune"; fi
+  if [[ -s "$JOURNAL_SIESTES" ]]; then
+    echo "Dernières siestes :"
+    tail -n 3 "$JOURNAL_SIESTES" | sed 's/^/  /'
+  fi
+}
+
+cmd_sieste() {
+  local force=0
+  [[ "${1:-}" == "--maintenant" ]] && force=1
+  en_marche || return 0
+
+  local mot="" ts=""
+  if [[ -f "$ETAT" ]]; then read -r mot ts < "$ETAT" || true; fi
+
+  if (( ! force )); then
+    [[ "$ts" =~ ^[0-9]+$ ]] || return 0
+    local age=$(( $(maintenant) - ts ))
+    local seuil=$(( ${SIESTE_MINUTES:-60} * 60 ))
+    local seuil_occupe=$(( ${OCCUPE_MAX_HEURES:-6} * 3600 ))
+    case "$mot" in
+      idle) (( age >= seuil )) || return 0 ;;
+      busy) (( age >= seuil_occupe )) || return 0 ;;  # filet de sécurité
+      *)    return 0 ;;                               # déjà tout frais
+    esac
+  fi
+
+  if verrou_pris; then noter "sieste reportée : tâche lourde en cours"; return 0; fi
+  if processus_lourd; then noter "sieste reportée : traitement lourd détecté"; return 0; fi
+
+  sauvegarder "Sauvegarde de sieste"
+  ecrire_etat frais
+  t respawn-pane -k -t "=$SESSION:" -c "$STUDIO" "$BOUCLE"
+  noter "sieste : redémarrage à neuf (état avant : ${mot:-inconnu})"
+}
+
+cmd_appairer() {
+  local code="${1:-}"
+  if [[ ! "$code" =~ ^[A-Za-z0-9_-]{4,16}$ ]]; then
+    echo "Utilisation : jarvis appairer <code>   (le code que le bot t'a envoyé sur Telegram)" >&2
+    exit 1
+  fi
+  if ! en_marche; then
+    echo "Jarvis ne tourne pas. Lance-le d'abord : jarvis start" >&2
+    exit 1
+  fi
+  t send-keys -t "=$SESSION:" -l "/telegram:access pair $code"
+  t send-keys -t "=$SESSION:" Enter
+  sleep 4
+  t send-keys -t "=$SESSION:" -l "/telegram:access policy allowlist"
+  t send-keys -t "=$SESSION:" Enter
+  echo "Code envoyé. Vérifie avec « jarvis attach » que l'appairage est confirmé, puis écris-lui sur Telegram."
+}
+
+usage() {
+  cat <<'EOF'
+Utilisation : jarvis <commande>
+  start                démarre Jarvis en fond
+  stop                 l'arrête
+  restart              le redémarre à neuf
+  attach               affiche sa console (Ctrl+B puis D pour la quitter)
+  status               état, activité, tâche lourde, dernières siestes
+  sieste [--maintenant]  sieste (redémarrage à neuf) si Jarvis se repose
+  importer [--tout]    récupère la mémoire de tes sessions Claude Code (voir README)
+  appairer <code>      relie ton compte Telegram (code envoyé par le bot)
+  sauvegarder          enregistre l'état du studio dans l'historique git
+EOF
+}
+
+cmd_importer() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "python3 est nécessaire pour l'import (sudo apt install python3)." >&2
+    exit 1
+  fi
+  exec python3 "$STUDIO/bin/importer-sessions" "$@"
+}
+
+case "${1:-}" in
+  start)   cmd_start ;;
+  stop)    cmd_stop ;;
+  restart) cmd_stop; sleep 1; cmd_start ;;
+  attach)  cmd_attach ;;
+  status)  cmd_status ;;
+  sieste)  cmd_sieste "${2:-}" ;;
+  importer) shift; cmd_importer "$@" ;;
+  appairer) cmd_appairer "${2:-}" ;;
+  sauvegarder) sauvegarder "Sauvegarde manuelle"; echo "État du studio enregistré." ;;
+  *)       usage ;;
+esac

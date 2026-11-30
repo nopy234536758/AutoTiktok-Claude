@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Lance Claude Code en mode Jarvis (Telegram + mode auto) et le relance s'il s'arrête.
+# Ne le lance pas à la main : utilise « jarvis start ».
+set -uo pipefail
+
+STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$STUDIO/config.env"
+export PATH="${JARVIS_PATH:-$PATH}"
+if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then export TELEGRAM_BOT_TOKEN; fi
+cd "$STUDIO" || exit 1
+mkdir -p "$STUDIO/.jarvis"
+
+args=(--channels "plugin:telegram@claude-plugins-official" --permission-mode auto)
+# Dossiers de projets ajoutés par « jarvis importer » : Jarvis peut y utiliser tes outils
+if [[ -f "$STUDIO/.jarvis/dossiers" ]]; then
+  while IFS= read -r d; do
+    if [[ -n "$d" && -d "$d" ]]; then args+=(--add-dir "$d"); fi
+  done < "$STUDIO/.jarvis/dossiers"
+fi
+if [[ "${REMOTE_CONTROL:-1}" == "1" ]]; then
+  args+=(--remote-control "${NOM_REMOTE:-Jarvis}")
+fi
+
+while true; do
+  debut=$(date +%s)
+  "${CLAUDE_BIN:-claude}" "${args[@]}"
+  code=$?
+  duree=$(( $(date +%s) - debut ))
+  printf 'frais %s\n' "$(date +%s)" > "$STUDIO/.jarvis/etat"
+  echo
+  echo "[jarvis] Claude Code s'est arrêté (code $code)."
+  if (( duree < 30 )); then
+    echo "[jarvis] Arrêt très rapide : nouvel essai dans 60 s."
+    echo "[jarvis] Si ça se répète, lance « claude » à la main pour voir le souci (connexion, mise à jour…)."
+    sleep 60
+  else
+    echo "[jarvis] Redémarrage dans 3 s… (pour l'arrêter pour de bon : jarvis stop)"
+    sleep 3
+  fi
+done

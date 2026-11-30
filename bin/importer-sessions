@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""Importe la mémoire de tes sessions Claude Code dans le studio Jarvis.
+
+Utilisation (via la commande jarvis) :
+  jarvis importer               liste tes projets actifs (30 derniers jours) et te laisse choisir
+  jarvis importer --tout        importe tous les projets actifs sans poser de question
+  jarvis importer --jours 60    regarde plus loin dans le passé
+  jarvis importer --liste       affiche seulement la liste
+
+Pour chaque projet choisi, crée import/<projet>/ avec :
+  INFOS.md                 chemin, dates, contenu du dossier, fichiers copiés
+  fichiers/                CLAUDE.md, mémoire auto, agents, skills et commandes du projet
+  historique-condense.md   tes demandes, les réponses et les commandes lancées (sans les gros résultats)
+Les secrets reconnaissables (clés d'API, tokens, mots de passe) sont masqués.
+Rien n'est envoyé nulle part : tout reste sur ton PC.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+STUDIO = Path(__file__).resolve().parent.parent
+IMPORT = STUDIO / "import"
+DOSSIERS = STUDIO / ".jarvis" / "dossiers"
+BASE = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude"))).expanduser() / "projects"
+
+MAX_SESSIONS = 6            # sessions les plus récentes gardées par projet
+MAX_CARACTERES = 150_000    # taille max de l'historique condensé par projet
+IGNORES = {"node_modules", ".git", "venv", ".venv", "env", "__pycache__", ".cache", "dist", "build"}
+
+SECRETS = [
+    (re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{30,}\b"), "(token Telegram masqué)"),
+    (re.compile(r"\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}"), "(clé masquée)"),
+    (re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), "(token masqué)"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "(token masqué)"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "(clé masquée)"),
+    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*)(\s*[=:]\s*)['\"]?[^\s'\"]{6,}['\"]?"),
+     r"\1\2(secret masqué)"),
+]
+RE_RAPPEL = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
+DEBUT_RESUME = "This session is being continued from a previous conversation"
+
+
+def masquer(texte):
+    for motif, remplacement in SECRETS:
+        texte = motif.sub(remplacement, texte)
+    return texte
+
+
+def couper(texte, n):
+    """Met le texte sur une ligne et le coupe à n caractères."""
+    texte = " ".join(str(texte).split())
+    return texte if len(texte) <= n else texte[: n - 1] + "…"
+
+
+def couper_bloc(texte, n):
+    texte = str(texte).strip()
+    return texte if len(texte) <= n else texte[: n - 1] + "…"
+
+
+def taille(octets):
+    for unite in ("o", "Ko", "Mo", "Go"):
+        if octets < 1024:
+            return f"{octets:.0f} {unite}"
+        octets /= 1024
+    return f"{octets:.0f} To"
+
+
+def il_y_a(horodatage):
+    s = max(0, time.time() - horodatage)
+    if s < 3600:
+        return f"{int(s // 60)} min"
+    if s < 86400:
+        return f"{int(s // 3600)} h"
+    return f"{int(s // 86400)} j"
+
+
+# ── Lecture des historiques (.jsonl) ─────────────────────────────────────
+
+def lire_jsonl(chemin):
+    try:
+        with open(chemin, encoding="utf-8", errors="replace") as f:
+            for ligne in f:
+                ligne = ligne.strip()
+                if not ligne:
+                    continue
+                try:
+                    obj = json.loads(ligne)
+                except ValueError:
+                    continue
+                if isinstance(obj, dict):
+                    yield obj
+    except OSError:
+        return
+
+
+def blocs(message):
+    contenu = message.get("content") if isinstance(message, dict) else None
+    if isinstance(contenu, str):
+        return [{"type": "text", "text": contenu}]
+    if isinstance(contenu, list):
+        return [b for b in contenu if isinstance(b, dict)]
+    return []
+
+
+def resume_outil(bloc):
+    nom = bloc.get("name", "?")
+    entree = bloc.get("input") if isinstance(bloc.get("input"), dict) else {}
+    if nom == "Bash":
+        return "$ " + couper(entree.get("command", ""), 300)
+    if nom in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        return f"{nom} → {entree.get('file_path') or entree.get('notebook_path') or '?'}"
+    if nom in ("Task", "Agent"):
+        quoi = entree.get("description") or entree.get("prompt") or ""
+        return f"Sous-agent {entree.get('subagent_type', '')} : {couper(quoi, 150)}"
+    if nom == "Skill":
+        return f"Skill {entree.get('skill') or entree.get('command') or ''}"
+    if nom == "WebSearch":
+        return "Recherche web : " + couper(entree.get("query", ""), 120)
+    if nom in ("Read", "Glob", "Grep", "LS", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"):
+        return None
+    return f"Outil {nom}"
+
+
+def condenser_session(chemin):
+    lignes, debut = [], None
+    for obj in lire_jsonl(chemin):
+        if debut is None and obj.get("timestamp"):
+            debut = str(obj["timestamp"])
+        if obj.get("isSidechain") or obj.get("isMeta"):
+            continue
+        typ = obj.get("type")
+        if typ == "summary" and obj.get("summary"):
+            lignes.append("📌 Résumé : " + couper(obj["summary"], 400))
+            continue
+        msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
+        role = msg.get("role") or typ
+        if role == "user":
+            for b in blocs(msg):
+                if b.get("type") != "text":
+                    continue
+                t = RE_RAPPEL.sub("", str(b.get("text", ""))).strip()
+                if not t or t.startswith(("<command-", "<local-command", "Caveat:")):
+                    continue
+                if obj.get("isCompactSummary") or t.startswith(DEBUT_RESUME):
+                    lignes.append("📌 Résumé de compaction :\n" + couper_bloc(t, 5000))
+                else:
+                    lignes.append("👤 Utilisateur : " + couper(t, 700))
+        elif role == "assistant":
+            for b in blocs(msg):
+                if b.get("type") == "text" and str(b.get("text", "")).strip():
+                    lignes.append("🤖 Claude : " + couper(b["text"], 400))
+                elif b.get("type") == "tool_use":
+                    r = resume_outil(b)
+                    if r:
+                        lignes.append("   🔧 " + r)
+    propres = []
+    for ligne in lignes:
+        if not propres or propres[-1] != ligne:
+            propres.append(ligne)
+    return debut, propres
+
+
+# ── Recherche des projets ────────────────────────────────────────────────
+
+def trouver_cwd(sessions):
+    for s in sorted(sessions, key=lambda p: p.stat().st_mtime, reverse=True):
+        for i, obj in enumerate(lire_jsonl(s)):
+            if obj.get("cwd"):
+                return str(obj["cwd"])
+            if i > 200:
+                break
+    return None
+
+
+def analyser_projets(jours):
+    limite = time.time() - jours * 86400
+    projets = []
+    if not BASE.is_dir():
+        return projets
+    for d in sorted(BASE.iterdir()):
+        if not d.is_dir():
+            continue
+        sessions = [p for p in d.glob("*.jsonl") if ".orphaned-" not in p.name]
+        memoire = sorted((d / "memory").glob("*.md")) if (d / "memory").is_dir() else []
+        if not sessions and not memoire:
+            continue
+        derniere = max(p.stat().st_mtime for p in sessions + memoire)
+        if derniere < limite:
+            continue
+        chemin = trouver_cwd(sessions)
+        devine = chemin is None
+        if devine:
+            chemin = "/" + d.name.lstrip("-").replace("-", "/")
+        try:
+            if Path(chemin).resolve() == STUDIO:
+                continue
+        except OSError:
+            pass
+        projets.append({
+            "dossier": d, "sessions": sessions, "memoire": memoire, "chemin": chemin,
+            "devine": devine, "derniere": derniere,
+        })
+    projets.sort(key=lambda p: p["derniere"], reverse=True)
+    return projets
+
+
+def afficher(projets):
+    for i, p in enumerate(projets, 1):
+        nom = p["chemin"] + ("  (chemin deviné)" if p["devine"] else "")
+        print(f"[{i}] {nom}")
+        print(f"     {len(p['sessions'])} session(s) · dernière activité il y a {il_y_a(p['derniere'])}"
+              f" · mémoire auto : {'oui' if p['memoire'] else 'non'}")
+
+
+def choisir(projets, tout):
+    if tout:
+        return projets
+    if not sys.stdin.isatty():
+        print("Pas de clavier disponible : relance avec --tout pour tout importer.")
+        return []
+    rep = input("\nNuméros à importer (ex : 1,3), « tout », ou Entrée pour tout : ").strip().lower()
+    if rep in ("", "tout", "t", "all"):
+        return projets
+    choisis = []
+    for morceau in re.split(r"[,\s]+", rep):
+        if morceau.isdigit() and 1 <= int(morceau) <= len(projets):
+            p = projets[int(morceau) - 1]
+            if p not in choisis:
+                choisis.append(p)
+    return choisis
+
+
+# ── Import d'un projet ───────────────────────────────────────────────────
+
+def nom_dossier(chemin, deja_pris):
+    base = re.sub(r"[^a-z0-9]+", "-", Path(chemin).name.lower()).strip("-") or "projet"
+    nom, n = base, 2
+    while nom in deja_pris:
+        nom, n = f"{base}-{n}", n + 1
+    deja_pris.add(nom)
+    return nom
+
+
+def copier_texte(src, dest):
+    try:
+        texte = src.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(masquer(texte), encoding="utf-8")
+    return True
+
+
+def lister_dossier(racine, n=80):
+    lignes = []
+    try:
+        entrees = sorted(racine.iterdir(), key=lambda e: e.name.lower())
+    except OSError:
+        return ["- (dossier illisible)"]
+    for e in entrees:
+        if e.name.startswith(".") or e.name in IGNORES:
+            continue
+        try:
+            lignes.append(f"- {e.name}/" if e.is_dir() else f"- {e.name} ({taille(e.stat().st_size)})")
+        except OSError:
+            continue
+        if len(lignes) >= n:
+            lignes.append("- …")
+            break
+    return lignes or ["- (vide)"]
+
+
+def importer_projet(p, dest):
+    copies = []
+    racine = Path(p["chemin"])
+    if racine.is_dir():
+        for rel in ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"):
+            if (racine / rel).is_file() and copier_texte(racine / rel, dest / "fichiers" / rel):
+                copies.append(rel)
+        for motif in (".claude/agents/*.md", ".claude/commands/*.md",
+                      ".claude/skills/*/SKILL.md", ".claude/rules/*.md"):
+            for src in sorted(racine.glob(motif)):
+                rel = src.relative_to(racine)
+                if copier_texte(src, dest / "fichiers" / rel):
+                    copies.append(str(rel))
+    for src in p["memoire"]:
+        if copier_texte(src, dest / "fichiers" / "memoire-auto" / src.name):
+            copies.append("memoire-auto/" + src.name)
+
+    sessions = sorted(p["sessions"], key=lambda s: s.stat().st_mtime)[-MAX_SESSIONS:]
+    morceaux = []
+    for s in sessions:
+        debut, lignes = condenser_session(s)
+        if lignes:
+            quand = (debut or "")[:16].replace("T", " ")
+            morceaux.append(f"## Session du {quand or '?'} ({s.stem[:8]})\n\n" + "\n".join(lignes) + "\n")
+    historique = masquer("\n".join(morceaux))
+    if len(historique) > MAX_CARACTERES:
+        historique = "(début coupé : seules les parties les plus récentes sont gardées)\n\n" + historique[-MAX_CARACTERES:]
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "historique-condense.md").write_text(
+        f"# Historique condensé : {p['chemin']}\n\n" + (historique or "(aucun historique lisible)\n"),
+        encoding="utf-8")
+
+    infos = [
+        f"# Projet : {p['chemin']}",
+        "",
+        f"- Importé le : {dt.datetime.now():%Y-%m-%d %H:%M}",
+        f"- Dernière activité : il y a {il_y_a(p['derniere'])}",
+        f"- Sessions trouvées : {len(p['sessions'])} (les {len(sessions)} plus récentes sont dans historique-condense.md)",
+        f"- Le dossier existe encore : {'oui' if racine.is_dir() else 'non'}",
+        "",
+        "## Fichiers copiés (dans fichiers/)",
+        *([f"- {c}" for c in copies] or ["- aucun"]),
+        "",
+        "## Contenu du dossier du projet",
+        *(lister_dossier(racine) if racine.is_dir() else ["- (introuvable)"]),
+        "",
+    ]
+    (dest / "INFOS.md").write_text("\n".join(infos), encoding="utf-8")
+    return len(sessions), copies
+
+
+def memoriser_dossiers(chemins):
+    DOSSIERS.parent.mkdir(parents=True, exist_ok=True)
+    existants = []
+    if DOSSIERS.is_file():
+        existants = [l.strip() for l in DOSSIERS.read_text(encoding="utf-8").splitlines() if l.strip()]
+    tous = sorted(set(existants) | {c for c in chemins if Path(c).is_dir()})
+    DOSSIERS.write_text("".join(c + "\n" for c in tous), encoding="utf-8")
+    return tous
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Importe la mémoire de tes sessions Claude Code dans Jarvis.")
+    ap.add_argument("--jours", type=int, default=30, help="ancienneté max des projets (défaut : 30 jours)")
+    ap.add_argument("--tout", action="store_true", help="importe tout sans poser de question")
+    ap.add_argument("--liste", action="store_true", help="affiche seulement la liste des projets")
+    args = ap.parse_args()
+
+    projets = analyser_projets(args.jours)
+    if not projets:
+        print(f"Aucun projet Claude Code actif ces {args.jours} derniers jours dans {BASE}.")
+        print("Essaie avec --jours 90, ou vérifie que tes sessions tournent bien sous ce compte Linux.")
+        return 1
+    print(f"Projets Claude Code actifs ces {args.jours} derniers jours :\n")
+    afficher(projets)
+    if args.liste:
+        return 0
+    choisis = choisir(projets, args.tout)
+    if not choisis:
+        print("Rien d'importé.")
+        return 0
+
+    IMPORT.mkdir(exist_ok=True)
+    pris = {d.name for d in IMPORT.iterdir() if d.is_dir()}
+    resume = []
+    for p in choisis:
+        dest_existant = next((d for d in IMPORT.iterdir() if d.is_dir() and (d / "INFOS.md").is_file()
+                              and (d / "INFOS.md").read_text(encoding="utf-8").startswith(f"# Projet : {p['chemin']}\n")), None)
+        dest = dest_existant or IMPORT / nom_dossier(p["chemin"], pris)
+        if dest_existant and (dest / "IMPORTE.md").exists():
+            (dest / "IMPORTE.md").rename(dest / "IMPORTE-ancien.md")
+        nb, copies = importer_projet(p, dest)
+        resume.append(f"- `{dest.name}/` ← {p['chemin']} ({nb} session(s), {len(copies)} fichier(s) copiés)")
+        print(f"✓ {p['chemin']} → import/{dest.name}/")
+
+    dossiers = memoriser_dossiers([p["chemin"] for p in choisis])
+    (IMPORT / "LISEZ-MOI.md").write_text(
+        "# Sessions importées\n\n" + "\n".join(resume) +
+        "\n\nÉtape suivante : dis à Jarvis sur Telegram « importe mes sessions ».\n"
+        "Son archiviste en tirera une recette par format de vidéo (cerveau/recettes/).\n",
+        encoding="utf-8")
+
+    print(f"\n{len(choisis)} projet(s) importé(s) dans {IMPORT}/")
+    print(f"Jarvis aura accès à {len(dossiers)} dossier(s) de projets (pour utiliser tes outils sur place).")
+    print("\nIl reste 2 choses à faire :")
+    print("  1. jarvis restart                         (pour qu'il voie ces dossiers)")
+    print("  2. Sur Telegram : « importe mes sessions »  (son archiviste écrit les recettes)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
