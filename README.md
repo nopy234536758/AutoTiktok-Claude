@@ -29,7 +29,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `outils/tel/humain.py` | Human-paced phone control for Android (adb) and iPhone (WDA): open an app by its icon, scroll the feed, switch account, type key by key, close; stops on captchas. |
 | `outils/iphone/` | `lancer_wda.sh` (start WebDriverAgent over USB), `wda.py` (tiny WDA client), `deverrouiller.py` (passcode from a secret file). |
 | `outils/localsend_envoi.py` | Send a file to a phone on your LAN with the LocalSend v2 protocol (stdlib only, optional client certificate for iOS). |
-| `outils/tiktok/clip_server.py` | Last-resort helper to put a text in an Android clipboard. |
+| `outils/tiktok/clip_server.py` | ⚠️ Last-resort helper to put a whole text in an Android clipboard. **Not human behaviour**: pasting full captions looks like a bot to TikTok and can trigger captchas. Prefer typing key by key; use only if typing fails. |
 | `prompts/telephones.md` | The brief to give every phone sub-agent. |
 | `cerveau/` | Empty Obsidian vault: home, queue, journal, templates, generic methods (account warm-up, reading stats). |
 
