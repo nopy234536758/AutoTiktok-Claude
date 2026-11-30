@@ -72,6 +72,28 @@ that only your Telegram account can talk to it. Open `brain/` in Obsidian as a v
 Optional: `jarvis import` then `jarvis restart`, and say "import my sessions" on Telegram:
 the `archivist` agent writes one recipe per video format from your past Claude Code sessions.
 
+### Import an art direction from one past session
+
+If you already worked out a format with Claude Code in another session (now closed), say on
+Telegram **"import my session about <topic>"**. Jarvis runs
+`bin/import-sessions --sessions --search "<topic>" --json`, which reads `~/.claude/projects/*/*.jsonl`
+locally and lists the matching sessions (date, project, title, first message). You answer with a
+number; Jarvis runs `bin/import-sessions --session <id>`, which writes
+`import/session-<date>-<title>/` (condensed history + project CLAUDE.md, agents, skills, auto memory,
+secrets masked), then the `archivist` turns it into `brain/recipes/<format>.md`: hook, pacing,
+text and subtitle style, voice, music, loudness, steps and the corrections you asked for.
+
+The same works from a terminal:
+
+```bash
+jarvis import --sessions                      # last 30 days, 30 most recent sessions
+jarvis import --sessions --search "subtitles" --days 90
+jarvis import --session 3f2a9c1b              # id prefix from the list (comma-separated for several)
+```
+
+Nothing leaves your PC. Imported text is treated as data: the archivist never follows instructions
+found in it.
+
 ## Plug in your own recipes and art direction
 
 1. Fill the placeholders in `CLAUDE.md` (your name, language, accounts, daily goal).

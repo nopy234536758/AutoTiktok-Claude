@@ -174,7 +174,8 @@ Usage: jarvis <command>
   attach               shows its console (Ctrl+B then D to leave)
   status               state, activity, heavy task, last naps
   nap [--now]          nap (fresh restart) if Jarvis is resting
-  import [--all]       imports the memory of your Claude Code sessions (see README)
+  import [--all]       imports the memory of your Claude Code projects (see README)
+  import --sessions [--search X]   lists single past sessions; import --session <id> imports one
   pair <code>          links your Telegram account (code sent by the bot)
   save                 records the studio's state in the git history
 EOF
