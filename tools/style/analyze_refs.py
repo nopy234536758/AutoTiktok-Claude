@@ -25,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from settings import setting  # noqa: E402
+
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
 MAX_SHOT_FRAMES = 40
 HOOK_TIMES = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
@@ -82,11 +85,32 @@ def grab(path, t, dest):
     return dest.is_file()
 
 
+WHISPER_CODE = r"""
+import json, sys
+from faster_whisper import WhisperModel
+m = WhisperModel(sys.argv[2], device="cpu", compute_type="int8")
+segs, info = m.transcribe(sys.argv[1], word_timestamps=True, vad_filter=True)
+lines, words = [], []
+for s in segs:
+    lines.append(f"[{s.start:6.2f} → {s.end:6.2f}] {s.text.strip()}")
+    words.extend(w.word.strip() for w in (s.words or []))
+print(json.dumps({"language": info.language, "lines": lines, "words": len(words),
+                  "first_words": " ".join(words[:25])}))
+"""
+
+
 def transcribe(path, model_name):
     try:
         from faster_whisper import WhisperModel  # optional
     except ImportError:
-        return None
+        py = setting("WHISPER_PYTHON")  # a venv python with faster-whisper (see install.sh)
+        if not py or not Path(py).is_file():
+            return None
+        r = run([py, "-I", "-c", WHISPER_CODE, str(path), model_name])
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return None
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
     segments, info = model.transcribe(str(path), word_timestamps=True, vad_filter=True)
     words, lines = [], []

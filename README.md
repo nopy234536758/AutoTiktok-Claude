@@ -12,6 +12,14 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 > **Warning.** Automating a social media app can break its terms of service and get accounts
 > restricted or banned. Read the [Warnings](#warnings) section before using the phone tools.
 
+## Quick start
+
+1. `git clone <this-repo-url> AutoTiktok-Claude && cd AutoTiktok-Claude`
+2. `./install.sh`: checks the prerequisites (installs nothing without asking), walks you through
+   creating your Telegram bot, starts Jarvis and pairs your Telegram account.
+3. Send a message to your bot. Jarvis asks you a few questions, one at a time (language, accounts,
+   daily goal, phones, voice, art direction) and configures everything else itself.
+
 ## What is inside
 
 | Path | Purpose |
@@ -25,7 +33,8 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `bin/heavy` | Queue for heavy commands: `bin/heavy ffmpeg …` waits its turn and runs at low priority. |
 | `bin/import-sessions` | Imports the memory and condensed history of your existing Claude Code sessions (secrets masked). |
 | `systemd/` | Autostart + nap check every 5 minutes (user units). |
-| `install.sh` | One-shot installer (checks prerequisites, creates `config.env`, installs the Telegram plugin, git history, systemd units). |
+| `install.sh` | Guided installer: checks prerequisites and asks before installing anything, `config.env`, Telegram bot + plugin, starts Jarvis and pairs your account. |
+| `brain/setup.md` | First-run checklist that Jarvis fills with you on Telegram (language, accounts, goal, phones, voice, art direction). |
 | `tools/phone/human.py` | Human-paced phone control for Android (adb) and iPhone (WDA): open an app by its icon, scroll the feed, switch account, type key by key, close; stops on captchas. |
 | `tools/iphone/` | `start_wda.sh` (start WebDriverAgent over USB), `wda.py` (tiny WDA client), `unlock.py` (passcode from a secret file). |
 | `tools/style/analyze_refs.py` | Measures reference videos: cuts (ffmpeg scene detection), shot lengths, loudness, words per second, transcript (optional faster-whisper), hook and shot frames. Used by `style-analyst`. |
@@ -57,17 +66,32 @@ you want under `.claude/skills/`, for example:
 - `studio-script` from Melvynx/video-agent-skills (short-form scriptwriting).
 - Any other skill you use for hooks, sound design or video rendering.
 
-## Install
+## Install (details)
 
-```bash
-git clone <this repo> AutoTiktok-Claude
-cd AutoTiktok-Claude
-./install.sh            # asks for your Telegram bot token, stored in config.env (chmod 600)
-jarvis start && jarvis attach   # accept the first-run questions, then Ctrl+B, D
-```
+`./install.sh` does, in order:
 
-Then send any message to your bot: it replies with a pairing code. Run `jarvis pair <code>` so
-that only your Telegram account can talk to it. Open `brain/` in Obsidian as a vault.
+1. **Required tools**: Claude Code, Bun (for the Telegram plugin), tmux, flock, python3. For each
+   missing one it says what it is for, shows the install command and asks `[y/N]` before running it.
+2. **Recommended / optional tools**: git, ffmpeg, yt-dlp, faster-whisper, adb, pymobiledevice3.
+   Python tools go into a private venv (`~/.local/share/autotiktok-venv`) if you accept.
+3. **Settings**: creates `config.env` (chmod 600), the folders and the `jarvis` command.
+4. **Telegram**: offers to install the official plugin (`telegram@claude-plugins-official`), then
+   guides you through @BotFather: `/newbot`, a name, a username ending in `bot`, and you paste the
+   token (hidden, checked with Telegram). Without the script: start `claude` and run
+   `/telegram:configure <token>`.
+5. **Background service** (optional): systemd user units for autostart and naps.
+6. **Start + pairing**: starts Jarvis, opens its console so you can answer Claude Code's first-run
+   questions (login, trust the folder, auto mode; leave with Ctrl+B then D), then asks for the
+   pairing code your bot sends you on Telegram and runs `jarvis pair <code>` (which calls
+   `/telegram:access pair <code>` and `/telegram:access policy allowlist`, so only you can talk to it).
+
+After that, everything happens on Telegram. While `brain/setup.md` is not marked `status: done`,
+Jarvis is in **first-run mode**: it asks one question at a time (language, name, accounts, daily
+goal, phones with a step-by-step guide, voice-over, art direction: copy a creator, import a past
+session, describe it, or later), then writes `config.env`, `brain/accounts/*`, `brain/recipes/*`
+and `brain/home.md`, and marks the setup as done. Say "setup again" to redo it.
+
+Open `brain/` in Obsidian as a vault to read and edit everything Jarvis writes.
 
 Optional: `jarvis import` then `jarvis restart`, and say "import my sessions" on Telegram:
 the `archivist` agent writes one recipe per video format from your past Claude Code sessions.
@@ -96,7 +120,9 @@ found in it.
 
 ## Plug in your own recipes and art direction
 
-1. Fill the placeholders in `CLAUDE.md` (your name, language, accounts, daily goal).
+The Telegram setup does all of this for you. To do it by hand:
+
+1. Fill `brain/setup.md` (your name, language, accounts, daily goal) and set `status: done`.
 2. Create one sheet per account in `brain/accounts/` (template `brain/templates/account.md`).
 3. Write one recipe per format in `brain/recipes/<format>.md` (template
    `brain/templates/recipe.md`): steps, level of each shot (N1/N2/N3), commands, voice, fonts,
@@ -199,7 +225,7 @@ WebDriverAgent) à vitesse humaine.
 
 Ce dépôt ne contient que le **système** : aucune direction artistique, aucune recette, aucun compte.
 
-- **Installation** : `./install.sh`, puis `jarvis start`, `jarvis attach`, et `jarvis pair <code>`.
+- **Installation** : `./install.sh` (il vérifie les prérequis sans rien installer sans votre accord, guide la création du bot Telegram, démarre Jarvis et fait l'appairage), puis parlez à Jarvis sur Telegram : il vous pose quelques questions une par une et configure le reste.
 - **Vos recettes** : une note par format dans `brain/recipes/` (modèle `brain/templates/recipe.md`),
   à lister dans `CLAUDE.md`. Elles restent hors de git grâce au `.gitignore`.
 - **iPhone** : la méthode fournie (WebDriverAgent en USB + pymobiledevice3) a été testée sur iPhone 8

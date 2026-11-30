@@ -3,6 +3,7 @@
 The studio's second brain. Jarvis keeps it up to date, and you can read and fix everything.
 
 ## Right now
+- [[setup|Setup]] (filled with Jarvis on Telegram at the first run)
 - [[tasks|Queue]]
 - [[log|Log]]
 
