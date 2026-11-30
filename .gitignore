@@ -31,3 +31,7 @@ brain/recipes/*
 __pycache__/
 *.pyc
 *.log
+
+# Your own sound effects (only the README is tracked)
+sfx/*
+!sfx/README.md

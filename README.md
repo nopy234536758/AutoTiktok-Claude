@@ -40,6 +40,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `tools/style/analyze_refs.py` | Measures reference videos: cuts (ffmpeg scene detection), shot lengths, loudness, words per second, transcript (optional faster-whisper), hook and shot frames. Used by `style-analyst`. |
 | `tools/localsend_send.py` | Send a file to a phone on your LAN with the LocalSend v2 protocol (stdlib only, optional client certificate for iOS). |
 | `tools/tiktok/clip_server.py` | ⚠️ Last-resort helper to put a whole text in an Android clipboard. **Not human behaviour**: pasting full captions looks like a bot to TikTok and can trigger captchas. Prefer typing key by key; use only if typing fails. |
+| `sfx/` | Empty folder for your own sound effects (check the licences, see its README). |
 | `prompts/phones.md` | The brief to give every phone sub-agent. |
 | `brain/` | Empty Obsidian vault: home, queue, log, templates, generic methods (account warm-up, reading stats). |
 
@@ -56,15 +57,32 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 - iPhone control: **pymobiledevice3** (e.g. in a venv: `python3 -m venv ~/.local/share/pmd3-venv &&
   ~/.local/share/pmd3-venv/bin/pip install pymobiledevice3`) and **WebDriverAgent** installed on the
   phone (see below).
+- Optional: **yt-dlp** so Jarvis can download reference videos from links ("copy this style");
+  otherwise you send it the files.
 - Optional: Obsidian to read and edit the `brain/` vault.
 
-### Third-party skills (not included, install them yourself)
+## Recommended add-ons
 
-Skills that carry someone else's licence or someone's personal style are not shipped. Install what
-you want under `.claude/skills/`, for example:
+Not included in this repository (their code and files stay with their authors, under their own
+licences). Install what you want yourself, skills under `.claude/skills/`:
 
-- `studio-script` from Melvynx/video-agent-skills (short-form scriptwriting).
-- Any other skill you use for hooks, sound design or video rendering.
+- **studio-script**, short-form scriptwriting skill: <https://github.com/Melvynx/video-agent-skills>
+- **earshot**, lets Claude listen to and analyse audio (pick SFX and music, check a mix, loudness):
+  <https://github.com/olegthesnowman/earshot>. The `style-analyst` uses it when it is available.
+
+**Free sound banks** (always check the licence of each sound, and keep the credits):
+
+- Freesound: <https://freesound.org> (use the CC0 licence filter to avoid attribution constraints)
+- Mixkit sound effects: <https://mixkit.co/free-sound-effects/>
+- Pixabay sound effects: <https://pixabay.com/sound-effects/>
+- Zapsplat: <https://www.zapsplat.com> (free account, attribution required on the free plan)
+
+Put the sounds you keep in [`sfx/`](sfx/README.md) (git-ignored, only its README is tracked).
+
+**Newer iPhones (iOS 17+)**: the WebDriverAgent method here was tested on iOS 16. For iOS 17 and
+later, see the leads in [Phones → iPhone](#iphone-webdriveragent-over-usb--pymobiledevice3): iCTRL
+(its runner requires iOS 17+) and pymobiledevice3's iOS 17+ developer tunnel (`remote tunneld`,
+Wi-Fi possible).
 
 ## Install (details)
 
@@ -231,5 +249,8 @@ Ce dépôt ne contient que le **système** : aucune direction artistique, aucune
 - **iPhone** : la méthode fournie (WebDriverAgent en USB + pymobiledevice3) a été testée sur iPhone 8
   en iOS 16. Pour iOS 17+, pistes à explorer : iCTRL (runner iOS 17 minimum) et le tunnel développeur
   de pymobiledevice3 (Wi-Fi possible).
+- **Copier une DA** : envoyez 3 à 8 vidéos d'un créateur (liens ou fichiers) et dites « copie ce style » : l'agent `style-analyst` les analyse (coupes, rythme, textes, sous-titres, voix, musique) et écrit une recette. Le but est de comprendre et s'inspirer, jamais de republier le contenu d'un autre.
+- **Importer une DA d'une ancienne session** : « importe ma session sur X » → Jarvis liste les sessions Claude Code passées (date, titre, 1er message), vous choisissez, l'`archivist` en tire la recette.
+- **Modules conseillés** : studio-script, earshot, banques de sons gratuites (licences à vérifier), dossier `sfx/` pour vos sons.
 - **Avertissements** : respectez les conditions d'utilisation de TikTok, la détection de robots est
   réelle (captcha → on s'arrête), n'utilisez que vos propres comptes, à vos risques et périls.
