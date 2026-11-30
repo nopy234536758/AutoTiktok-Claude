@@ -14,7 +14,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 
 ## Quick start
 
-1. `git clone <this-repo-url> AutoTiktok-Claude && cd AutoTiktok-Claude`
+1. `git clone https://github.com/nopy234536758/AutoTiktok-Claude.git AutoTiktok-Claude && cd AutoTiktok-Claude`
 2. `./install.sh`: checks the prerequisites (installs nothing without asking), walks you through
    creating your Telegram bot, starts Jarvis and pairs your Telegram account.
 3. Send a message to your bot. Jarvis asks you a few questions, one at a time (language, accounts,
