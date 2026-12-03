@@ -32,6 +32,8 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `bin/jarvis-hook` | Hook that records busy/idle state (used by the nap system). |
 | `bin/heavy` | Queue for heavy commands: `bin/heavy ffmpeg …` waits its turn and runs at low priority. |
 | `bin/import-sessions` | Imports the memory and condensed history of your existing Claude Code sessions (secrets masked). |
+| `bin/cron-guard` | Session-start hook: session crons die on every restart or nap, so it keeps reminding Jarvis to recreate the reminders listed in `brain/reminders.md` until it is done. |
+| `tools/backup_memory.sh` | Archives the vault, `CLAUDE.md`, `.claude/`, `bin/`, `tools/` and the auto memory for a daily off-site backup; refuses if it finds a secret file or a token-like string. |
 | `systemd/` | Autostart + nap check every 5 minutes (user units). |
 | `install.sh` | Guided installer: checks prerequisites and asks before installing anything, `config.env`, Telegram bot + plugin, starts Jarvis and pairs your account. |
 | `brain/setup.md` | First-run checklist that Jarvis fills with you on Telegram (language, accounts, goal, phones, voice, art direction). |
@@ -42,7 +44,10 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `tools/tiktok/clip_server.py` | ⚠️ Last-resort helper to put a whole text in an Android clipboard. **Not human behaviour**: pasting full captions looks like a bot to TikTok and can trigger captchas. Prefer typing key by key; use only if typing fails. |
 | `sfx/` | Empty folder for your own sound effects (check the licences, see its README). |
 | `prompts/phones.md` | The brief to give every phone sub-agent. |
-| `brain/` | Empty Obsidian vault: home, queue, log, templates, generic methods (account warm-up, reading stats). |
+| `brain/` | Empty Obsidian vault: home, queue, reminders, log, templates, generic methods (account warm-up, reading stats, safe publishing, phone pitfalls, lessons from daily use). |
+| `brain/methods/conductor-lessons.md` | Lessons from running the system every day: organisation, restarts and reminders, memory and backup, guardrails, token and credit consumption, method, export and audio pitfalls. |
+| `brain/methods/publishing-on-phone.md` | Safe publishing protocol: one tap then wait and screenshot, caption checked word for word, options proven by screenshot, link checked, never delete (edit or set private). |
+| `brain/methods/phone-pitfalls.md` | adb and WebDriverAgent pitfalls met in practice (lying lock state, moving pattern grid, invisible keyboard, laggy taps, WDA freezes, `pkill -f` killing its own shell…). |
 
 ## Prerequisites
 
@@ -252,5 +257,6 @@ Ce dépôt ne contient que le **système** : aucune direction artistique, aucune
 - **Copier une DA** : envoyez 3 à 8 vidéos d'un créateur (liens ou fichiers) et dites « copie ce style » : l'agent `style-analyst` les analyse (coupes, rythme, textes, sous-titres, voix, musique) et écrit une recette. Le but est de comprendre et s'inspirer, jamais de republier le contenu d'un autre.
 - **Importer une DA d'une ancienne session** : « importe ma session sur X » → Jarvis liste les sessions Claude Code passées (date, titre, 1er message), vous choisissez, l'`archivist` en tire la recette.
 - **Modules conseillés** : studio-script, earshot, banques de sons gratuites (licences à vérifier), dossier `sfx/` pour vos sons.
+- **Retours d'expérience** : `brain/methods/conductor-lessons.md` (organisation, rappels perdus au redémarrage, sauvegarde, garde-fous, consommation de tokens et de crédits), `brain/methods/publishing-on-phone.md` (publier sans erreur : un seul tap puis capture, description vérifiée, jamais de suppression) et `brain/methods/phone-pitfalls.md` (pièges adb et WebDriverAgent). Outils : `bin/cron-guard` (rappels à recréer après un redémarrage, liste dans `brain/reminders.md`) et `tools/backup_memory.sh` (sauvegarde quotidienne qui refuse les secrets).
 - **Avertissements** : respectez les conditions d'utilisation de TikTok, la détection de robots est
   réelle (captcha → on s'arrête), n'utilisez que vos propres comptes, à vos risques et périls.

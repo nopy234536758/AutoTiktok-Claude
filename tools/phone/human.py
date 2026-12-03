@@ -94,9 +94,11 @@ def bezier(p0, p1, curvature=0.08, n=None):
     return pts
 
 
-def other_agents():
-    """Other processes driving a phone (excluding the adb server and ourselves)."""
-    r = subprocess.run(["pgrep", "-fa", r"wda\.py|adb"], capture_output=True, text=True)
+def other_agents(phone):
+    """Other processes driving THIS phone (excluding the adb server and ourselves).
+    Filtered per device: an iPhone job (wda.py) must not block the Android phone, and vice versa."""
+    pattern = r"wda\.py" if phone == "iphone" else r"(^|[ /])adb( |$)"
+    r = subprocess.run(["pgrep", "-fa", pattern], capture_output=True, text=True)
     me = {os.getpid(), os.getppid()}
     lines = []
     for l in r.stdout.splitlines():
@@ -113,7 +115,7 @@ def wait_until_free(phone, max_s=600):
     while True:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            if not other_agents():
+            if not other_agents(phone):
                 return lock
             fcntl.flock(lock, fcntl.LOCK_UN)
         except BlockingIOError:

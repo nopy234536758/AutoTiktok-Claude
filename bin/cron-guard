@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# cron-guard: SessionStart + UserPromptSubmit hook.
+# Session crons (CronCreate) do not survive a restart or a nap. Until the reminders listed in
+# brain/reminders.md have been recreated for the current session, this hook prints a warning
+# (seen by Claude) with the list. Mark the session as done with:
+#   echo <session_id> > .jarvis/crons_session
+# Prints nothing once the session is marked, or if brain/reminders.md lists no reminder.
+root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
+input="$(timeout 2 cat 2>/dev/null)"
+sid="$(printf '%s' "$input" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)"
+[ -n "$sid" ] || exit 0
+[ "$(cat "$root/.jarvis/crons_session" 2>/dev/null)" = "$sid" ] && exit 0
+list="$(grep -E '^- `[^`]+` *[|:]' "$root/brain/reminders.md" 2>/dev/null | head -40)"
+[ -n "$list" ] || exit 0
+echo "REMINDER GUARD: session $sid has not recreated its reminders yet (session crons are lost on restart)."
+echo "Before anything else: CronList, recreate what is missing below, check whether a reminder was missed while you were away, then run: echo $sid > $root/.jarvis/crons_session"
+printf '%s\n' "$list"
+exit 0

@@ -2,7 +2,9 @@
 
 Use this as the base prompt when Jarvis delegates a phone task (stats, warm-up, publishing,
 competitor watch) to a sub-agent. A small model (e.g. `model: "haiku"`, medium effort) is usually
-enough. Fill in the `<...>` parts.
+enough for read-only missions; for publishing or editing a live post, use a higher effort or a
+stronger model (a written rule alone did not stop a small model from double-tapping "Post").
+Fill in the `<...>` parts.
 
 ---
 
@@ -36,6 +38,19 @@ Account to use: `<handle placeholder>` (only accounts the user owns and is autho
    app switcher and start again.
 8. Before switching account, check the handle shown on the profile screen; after switching,
    check it again (a laggy tap can land on the wrong account).
+9. Mute the phone before anything else (media volume to 0) and never turn the sound back up.
+10. **Never delete anything**: no video, no draft, no comment. If a tap opens a delete or
+    payment screen by mistake, back out without confirming and report it.
+11. Read-only missions (stats, checks): never tap the centre of a playing video or the icons on its
+    right (like, save, comment, share, polls). Use the back arrow, the profile grid and the
+    analytics buttons only.
+12. Never tap the same button twice. After each tap on an important button: wait, take a
+    screenshot, check the screen changed, then go on. Publishing missions follow
+    `brain/methods/publishing-on-phone.md` step by step.
+13. Decide from a fresh screenshot, not from what the last command should have done. Technical
+    pitfalls (lock state, keyboard, WDA): `brain/methods/phone-pitfalls.md`.
 
 ## Report
-End with: what was done, screenshots saved (paths), numbers read, anything unexpected.
+End with: what was done, screenshots saved (paths), numbers read, anything unexpected
+(including any accidental tap, even if it seemed harmless). Report honestly: a mistake reported
+at once can often be fixed; a hidden one cannot.

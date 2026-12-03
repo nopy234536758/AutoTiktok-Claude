@@ -3,6 +3,8 @@
 > RULE: open TikTok by tapping its icon, type with the real keyboard, human pace.
 > Captcha → stop and tell the user. Brief for the sub-agent: `prompts/phones.md`.
 > Menu labels depend on the phone's language: English labels are given, adapt as needed.
+> READ-ONLY: mute the phone first; never tap the centre of a playing video or the icons on its
+> right (like, save, comment, share, interactive polls): stray taps act from the account itself.
 
 1. Profile tab of the right account → video grid (views are under each thumbnail).
 2. Tap a video.
@@ -21,6 +23,13 @@
 8. Back (←) → next video.
 
 To read exact values on a curve, tap each point (one screenshot per point) instead of estimating.
+
+## Reading the numbers
+- A big drop in the first second of the retention curve is normal and hits every short video: do
+  not report it as a problem. Compare videos on "% watched fully" and average watch time.
+- Views slow down at night: one late-evening reading does not mean a video is dying.
+- When the user asks how an account is doing, check it live (this method), do not quote old notes.
+- Write each reading in the log with its date and time, so later readings can be compared.
 
 ## Whole channel (earnings) — monetised accounts only
 1. Profile → ☰ at the top right → "TikTok Studio".
