@@ -46,6 +46,7 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `prompts/phones.md` | The brief to give every phone sub-agent. |
 | `brain/` | Empty Obsidian vault: home, queue, reminders, log, templates, generic methods (account warm-up, reading stats, safe publishing, phone pitfalls, lessons from daily use). |
 | `brain/methods/conductor-lessons.md` | Lessons from running the system every day: organisation, restarts and reminders, memory and backup, guardrails, token and credit consumption, method, export and audio pitfalls. |
+| `brain/methods/autopilot-mode.md` | Opt-in autopilot while you sleep: a script left unanswered for 30 minutes counts as approved (voice + edit, never publishing), overnight queue, wake-up after a usage-limit reset, fallback model, hard limits. |
 | `brain/methods/publishing-on-phone.md` | Safe publishing protocol: one tap then wait and screenshot, caption checked word for word, options proven by screenshot, link checked, never delete (edit or set private). |
 | `brain/methods/phone-pitfalls.md` | adb and WebDriverAgent pitfalls met in practice (lying lock state, moving pattern grid, invisible keyboard, laggy taps, WDA freezes, `pkill -f` killing its own shell…). |
 
@@ -258,5 +259,6 @@ Ce dépôt ne contient que le **système** : aucune direction artistique, aucune
 - **Importer une DA d'une ancienne session** : « importe ma session sur X » → Jarvis liste les sessions Claude Code passées (date, titre, 1er message), vous choisissez, l'`archivist` en tire la recette.
 - **Modules conseillés** : studio-script, earshot, banques de sons gratuites (licences à vérifier), dossier `sfx/` pour vos sons.
 - **Retours d'expérience** : `brain/methods/conductor-lessons.md` (organisation, rappels perdus au redémarrage, sauvegarde, garde-fous, consommation de tokens et de crédits), `brain/methods/publishing-on-phone.md` (publier sans erreur : un seul tap puis capture, description vérifiée, jamais de suppression) et `brain/methods/phone-pitfalls.md` (pièges adb et WebDriverAgent). Outils : `bin/cron-guard` (rappels à recréer après un redémarrage, liste dans `brain/reminders.md`) et `tools/backup_memory.sh` (sauvegarde quotidienne qui refuse les secrets).
+- **Mode autopilote** (à activer vous-même) : `brain/methods/autopilot-mode.md`. Un script sans réponse au bout de 30 minutes vaut validation pour la voix et le montage (jamais pour la publication), file de nuit, réveil après la remise à zéro de la limite, modèle de secours, limites strictes.
 - **Avertissements** : respectez les conditions d'utilisation de TikTok, la détection de robots est
   réelle (captcha → on s'arrête), n'utilisez que vos propres comptes, à vos risques et périls.

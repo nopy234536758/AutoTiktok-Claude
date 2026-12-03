@@ -93,6 +93,11 @@ More lessons from daily use: `brain/methods/conductor-lessons.md`.
    After an approved change: `git add -A && git commit -m "<what changes>"`.
    If the user says "undo the last change": `git log --oneline -5`, then `git revert --no-edit <commit>`.
 
+## Autopilot (only when the user turns it on)
+Read `brain/methods/autopilot-mode.md` first. It speeds up production (scripts, voice, edits) while
+the user sleeps; publishing, deleting, installing and spending beyond the budget still need an
+explicit ok.
+
 ## Phones = human behaviour (HARD RULE)
 Phone work (stats, warm-up, publishing) goes to a sub-agent (a small model is enough) with the brief
 from `prompts/phones.md`. Summary:
