@@ -178,6 +178,8 @@ else
     echo "HEAVY_PATTERNS='ffmpeg|ffprobe|rhubarb|whisperx|auto-editor|yt-dlp'"
     echo "# Telegram bot token (from @BotFather). Secret: never share it."
     echo "TELEGRAM_BOT_TOKEN="
+    echo "# Your Telegram chat id, used by the scheduled-post alert (tools/publish_alert.py)"
+    echo "TELEGRAM_CHAT_ID="
     echo
     echo "# ── Filled during the Telegram setup (brain/setup.md) ──"
     echo "# Language Jarvis answers in (e.g. English, French)"
@@ -298,17 +300,18 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
       printf '%s\n' "${content//@STUDIO@/$STUDIO}" > "$units/$(basename "$f")"
     done
     if systemctl --user daemon-reload \
-       && systemctl --user enable --now jarvis-nap.timer >/dev/null 2>&1 \
+       && systemctl --user enable --now jarvis-nap.timer jarvis-alert.timer >/dev/null 2>&1 \
        && systemctl --user enable jarvis.service >/dev/null 2>&1; then
       green "  ✓ Autostart and naps enabled"
     else
-      yellow "  ! Try by hand: systemctl --user enable --now jarvis-nap.timer && systemctl --user enable jarvis.service"
+      yellow "  ! Try by hand: systemctl --user enable --now jarvis-nap.timer jarvis-alert.timer && systemctl --user enable jarvis.service"
     fi
   fi
 else
   yellow "  ! User systemd unavailable. For autostart, add these two lines with \"crontab -e\":"
   echo "      @reboot $STUDIO/bin/jarvis start"
   echo "      */5 * * * * $STUDIO/bin/jarvis nap"
+  echo "      */5 * * * * /usr/bin/env python3 $STUDIO/tools/publish_alert.py"
 fi
 
 if ask "  Hide Fable from the model picker in ALL your Claude Code installs (Jarvis never uses it)?" n; then

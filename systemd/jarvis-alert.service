@@ -1,0 +1,6 @@
+[Unit]
+Description=Jarvis: scheduled post alert
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env python3 "@STUDIO@/tools/publish_alert.py"

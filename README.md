@@ -34,7 +34,8 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | `bin/import-sessions` | Imports the memory and condensed history of your existing Claude Code sessions (secrets masked). |
 | `bin/cron-guard` | Session-start hook: session crons die on every restart or nap, so it keeps reminding Jarvis to recreate the reminders listed in `brain/reminders.md` until it is done. |
 | `tools/backup_memory.sh` | Archives the vault, `CLAUDE.md`, `.claude/`, `bin/`, `tools/` and the auto memory for a daily off-site backup; refuses if it finds a secret file or a token-like string. |
-| `systemd/` | Autostart + nap check every 5 minutes (user units). |
+| `tools/publish_alert.py` | Runs outside the session (systemd timer): Telegram warning if a post listed in `brain/publishing-schedule.md` is not ticked 20 minutes after its time. Set `TELEGRAM_CHAT_ID` in `config.env`. See `brain/methods/reliability.md`. |
+| `systemd/` | Autostart, nap check and scheduled-post alert every 5 minutes (user units). |
 | `install.sh` | Guided installer: checks prerequisites and asks before installing anything, `config.env`, Telegram bot + plugin, starts Jarvis and pairs your account. |
 | `brain/setup.md` | First-run checklist that Jarvis fills with you on Telegram (language, accounts, goal, phones, voice, art direction). |
 | `tools/phone/human.py` | Human-paced phone control for Android (adb) and iPhone (WDA): open an app by its icon, scroll the feed, switch account, type key by key, close; stops on captchas. |

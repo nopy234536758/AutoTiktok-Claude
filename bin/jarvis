@@ -145,6 +145,13 @@ cmd_nap() {
   write_state fresh
   t respawn-pane -k -t "=$SESSION:" -c "$STUDIO" "$LOOP"
   note "nap: fresh restart (state before: ${word:-unknown})"
+  # The new session does nothing without a message: ask it to resume
+  sleep "${RESUME_DELAY:-25}"
+  if t send-keys -t "=$SESSION:" -l "Resume after nap (automatic message, not from the user): recreate the reminders listed in brain/reminders.md and resume pending tasks. No message to the user unless something is wrong." && sleep 1 && t send-keys -t "=$SESSION:" Enter; then
+    note "nap: resume request sent"
+  else
+    note "nap: resume request failed"
+  fi
 }
 
 cmd_pair() {
