@@ -174,7 +174,9 @@ If `brain/tasks.md` contains a task in progress when you wake up, resume it on t
 1. `CronList`, then recreate what is missing (list in `brain/reminders.md`; the `bin/cron-guard` hook
    reminds you until it is done, then mark the session: `echo <session_id> > .jarvis/crons_session`).
    Check whether something scheduled was missed while you were away, and catch up or tell the user.
-   Add every new recurring reminder to `brain/reminders.md`, or it will be lost at the next restart.
+   Add every new reminder, one-shot ones included, to `brain/reminders.md`, or it will be lost at the next restart.
+   Every post with a fixed time also goes in `brain/publishing-schedule.md`, ticked only once seen online
+   (see `brain/methods/reliability.md`).
 2. Send the user a short "I'm back" message on Telegram: tasks in progress and what awaits their answer.
 
 ## Compaction instructions
