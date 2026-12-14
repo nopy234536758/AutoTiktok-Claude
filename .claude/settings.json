@@ -1,7 +1,11 @@
 {
   "model": "sonnet",
   "effortLevel": "medium",
-  "availableModels": ["opus", "sonnet", "haiku"],
+  "availableModels": [
+    "opus",
+    "sonnet",
+    "haiku"
+  ],
   "autoCompactWindow": 400000,
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
@@ -19,6 +23,16 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/bin/jarvis-hook busy",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/bin/guardrails",
             "timeout": 5
           }
         ]
@@ -42,6 +56,15 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/bin/cron-guard",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/bin/session-start",
+            "timeout": 15
           }
         ]
       }

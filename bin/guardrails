@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""PreToolUse hook (Bash, Agent): compares the command or the sub-agent brief with mistakes already
+made (brain/known-mistakes.tsv) and adds a one-line reminder to Jarvis's context.
+Never blocks, no network, says nothing when nothing matches.
+Idea inspired by the "hookify" rules of everything-claude-code (MIT); original code."""
+import json, os, re, sys
+
+
+def main():
+    try:
+        d = json.load(sys.stdin)
+    except Exception:
+        return
+    tool = d.get("tool_name", "")
+    inp = d.get("tool_input") or {}
+    if tool == "Bash":
+        text, agent = inp.get("command", ""), None
+    elif tool in ("Agent", "Task"):
+        text, agent = inp.get("prompt", ""), inp.get("subagent_type", "") or ""
+    else:
+        return
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        rules = open(os.path.join(root, "brain", "known-mistakes.tsv"), encoding="utf-8").read().splitlines()
+    except OSError:
+        return
+    reminders = []
+    for line in rules:
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 4:
+            continue
+        target, cond, pattern, msg = fields
+        if target == "Bash" and tool != "Bash":
+            continue
+        if target.startswith("Agent:"):
+            # Agent:<regex> matched against the sub-agent name (e.g. Agent:editor matches expert-editor too)
+            try:
+                if agent is None or not re.search(target[6:], agent):
+                    continue
+            except re.error:
+                continue
+        try:
+            found = re.search(pattern, text, re.M) is not None
+        except re.error:
+            continue
+        if (cond == "contains" and found) or (cond == "missing" and not found):
+            reminders.append(msg)
+    if reminders:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+              "additionalContext": "Guardrails: " + " | ".join(reminders[:3])}}, ensure_ascii=False))
+
+
+main()

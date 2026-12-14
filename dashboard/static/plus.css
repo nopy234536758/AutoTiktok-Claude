@@ -1,0 +1,166 @@
+/* Styles déplacés dans apple.css (DA Apple). Ici seulement ce que le cadre des artifacts fournissait :
+   page sans marge sur le même fond que #rv, et l'état « chargement » (dash-skeleton). */
+html{color-scheme:light dark;background:#f2f2f7;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:#f2f2f7}
+@media (prefers-color-scheme:dark){html,body{background:#000}}
+#rv{min-height:100vh}
+#rv .dash-skeleton{color:transparent}
+#rv .rv-big.dash-skeleton,#rv .rv-chart.dash-skeleton,#rv .rv-todo.dash-skeleton,#rv .rv-groups.dash-skeleton{border-radius:12px;background:var(--fill)}
+@media (prefers-reduced-motion:no-preference){#rv .dash-skeleton{animation:rv-pulse 1.2s ease-in-out infinite alternate}}
+@keyframes rv-pulse{from{opacity:.55}to{opacity:1}}
+
+/* Workflow à 3 états (To-do → En cours → Terminé) : 4 onglets, compteurs, lecture seule (Jarvis change les statuts). */
+#rv .rv-nav{display:flex;flex-wrap:wrap}#rv .rv-nav .rv-navb{flex:1 1 30%}
+#rv .rv-navb{font-size:14px;padding:0 4px;white-space:nowrap}
+#rv .rv-navc{display:inline-block;margin-left:5px;font-size:12px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+#rv .rv-navc:empty{display:none}
+#rv .rv-sub{font-size:22px;font-weight:700;letter-spacing:-.015em;margin:12px 4px 0;color:var(--tx)}
+#rv .rv-taches{min-height:0}
+#rv .rv-k-n{font-size:17px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;margin:0}
+#rv .rv-k-m{font-size:13px;color:var(--mut);margin:4px 0 0;overflow-wrap:anywhere}
+#rv .rv-k-m a{color:var(--c1);font-weight:500;text-decoration:none}
+#rv .rv-k-m code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+#rv .rv-td-b{min-width:0}
+#rv .rv-td-b .rv-k-m{margin-top:2px}
+@media (max-width:360px){#rv .rv-navb{font-size:13px}#rv .rv-navc{margin-left:3px}}
+#rv .rv-td.nb{grid-template-columns:minmax(0,1fr) auto}
+#rv .rv-td.ro{grid-template-columns:auto minmax(0,1fr)}
+#rv .rv-dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;line-height:1}
+#rv .rv-dot.s-termine{background:var(--ok);color:#fff}
+#rv .rv-g-h .rv-pill{align-self:center}
+#rv .rv-td-b .rv-td-t{display:block}
+
+/* Argent dynamique : couleurs des chaînes supplémentaires (attribuées par hachage du nom, stables). */
+#rv{--c4:#34c759;--c5:#ff2d55;--c6:#30b0c7;--c7:#ff9500;--c8:#5856d6;--c9:#a2845e}
+@media (prefers-color-scheme:dark){#rv{--c4:#30d158;--c5:#ff375f;--c6:#40c8e0;--c7:#ff9f0a;--c8:#5e5ce6;--c9:#ac8e68}}
+/* Sélecteur de période façon « Temps d'écran » : 5 segments qui tiennent sur 390 px. */
+#rv .rv-seg.rv-seg5{grid-template-columns:repeat(5,1fr)}
+#rv .rv-seg5 .rv-tab{padding:0 2px;font-size:13.5px;white-space:nowrap}
+/* Curseur des périodes : pilules défilantes, la plus récente à droite, la période choisie au centre. */
+#rv .rv-rail{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  margin:10px -16px 4px;padding:2px 16px 4px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
+#rv .rv-rail::-webkit-scrollbar{display:none}
+#rv .rv-rail[hidden]{display:none}
+#rv .rv-pil{flex:0 0 auto;scroll-snap-align:center;font:inherit;font-size:14px;font-weight:500;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--tx);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .25s var(--spring),color .2s}
+#rv .rv-pil[aria-selected="true"]{background:var(--tx);color:var(--bg);font-weight:600}
+#rv .rv-pil:focus-visible{outline:3px solid rgba(0,122,255,.55);outline-offset:2px}
+#rv .rv-card-t{font-weight:600}
+/* Mois par mois : évolution et cumul sous chaque ligne. */
+#rv .rv-mrow{grid-template-columns:minmax(86px,auto) minmax(0,1fr) auto auto;row-gap:2px}
+#rv .rv-mrow::after{grid-row:1;grid-column:4}
+#rv .rv-mrow-s{grid-row:2;grid-column:1/-1;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#rv .rv-mrow-s b{font-weight:600}
+
+/* Total : cumul en trait fin sur le graphique par mois. */
+#rv .rv-cumul polyline{stroke:var(--tx);stroke-width:1.5;opacity:.55;stroke-linejoin:round}
+#rv .rv-cumul circle{fill:var(--card);stroke:var(--tx);stroke-width:1.5;opacity:.7}
+#rv .rv-cumul-t{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
+#rv .rv-tip-cumul{background:transparent!important;border-top:2px solid var(--tx);height:0!important;opacity:.6}
+/* En cours : pastille bleue « à voir » dans l'onglet. */
+#rv .rv-navn{display:inline-block;margin-left:4px;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:#007aff;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center;vertical-align:1px}
+#rv .rv-navn:empty{display:none}
+#rv .rv-sub-n{font-size:15px;font-weight:500;color:var(--mut);margin-left:4px}
+#rv .rv-sub-n:empty{display:none}
+/* Vidéos à voir */
+#rv .rv-liv{display:flex;flex-direction:column;gap:8px}
+#rv .rv-liv-haut,#rv .rv-liv-hist{display:flex;flex-direction:column;gap:8px}
+#rv .rv-liv-hist:empty{display:none}
+#rv .rv-new{font-size:12px;font-weight:700;color:#fff;background:#007aff;border-radius:999px;padding:3px 9px;white-space:nowrap}
+#rv .rv-player{display:block;width:100%;max-height:70vh;border-radius:12px;background:#000;aspect-ratio:9/16;object-fit:contain}
+#rv .rv-liv-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#rv .rv-vers{display:flex;gap:6px;flex-wrap:wrap}
+#rv .rv-dl{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:12px;background:var(--fill);color:#007aff;font-weight:600;text-decoration:none}
+#rv .rv-retrait{margin:0;font-size:13px;color:var(--s-user,#ff9500);font-weight:500}
+#rv .rv-liv-avis{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+#rv .rv-area{font:inherit;font-size:17px;line-height:1.35;min-height:112px;padding:12px 14px;border:0;border-radius:14px;background:var(--bg);color:var(--tx);box-shadow:0 0 0 .5px var(--sep);resize:vertical;-webkit-appearance:none;appearance:none;width:100%;box-sizing:border-box}
+#rv .rv-area::placeholder{color:var(--mut);opacity:.8}
+#rv .rv-area:focus-visible,#rv .rv-select:focus-visible{outline:3px solid rgba(0,122,255,.55);outline-offset:2px}
+#rv .rv-vocal{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#rv .rv-mic{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--fill);color:var(--tx);cursor:pointer}
+#rv .rv-mic.on{background:#ff3b30;color:#fff}
+#rv .rv-mic-off{margin:0}
+#rv .rv-file{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--fill);font-size:14px;font-weight:500;color:var(--tx);overflow:hidden;cursor:pointer}
+#rv .rv-file input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+#rv .rv-voir{display:inline-block;margin-top:8px;font-size:14px;font-weight:600;color:#007aff;text-decoration:none}
+/* Avis */
+#rv .rv-avis-form{display:flex;flex-direction:column;gap:8px}
+#rv .rv-lab{font-size:13px;font-weight:600;color:var(--mut)}
+#rv .rv-select{width:100%}
+#rv .rv-avis-acts{display:flex;justify-content:flex-end}
+#rv .rv-avis{position:relative;padding:10px 0 2px;border-top:.5px solid var(--sep)}
+#rv .rv-avis:first-of-type{border-top:0}
+#rv .rv-avis-h{margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+#rv .rv-avis-t{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#rv .rv-avis-r{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+#rv .rv-avis .rv-del{position:static;margin-top:6px}
+#rv .rv-pill.s-avis-nouveau{--s:#007aff}
+#rv .rv-pill.s-avis-lu{--s:var(--s-user,#ff9500)}
+#rv .rv-pill.s-avis-traite{--s:var(--s-fait,#34c759)}
+
+/* Logo dans l'en-tête : 32 px, coins d'icône iOS (~22 %), taille fixe (aucun décalage au chargement). */
+#rv .rv-tag{display:inline-flex;align-items:center;gap:8px}
+#rv .rv-logo{width:32px;height:32px;flex:0 0 32px;border-radius:22.5%;display:block;box-shadow:0 0 0 .5px rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){#rv .rv-logo{box-shadow:0 0 0 .5px rgba(255,255,255,.18)}}
+
+/* confirmation d'envoi d'un avis */
+.rv-envoye{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ok,#248a3d)}
+@media (prefers-color-scheme:dark){.rv-envoye{color:var(--ok,#30d158)}}
+/* PC / grand écran : on exploite la largeur (le téléphone ne change pas) */
+@media (min-width:1000px){
+  #rv .rv-in{max-width:min(96vw,1500px)}
+  #rv .rv-tiles{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  #rv .rv-nav,#rv .rv-seg{max-width:720px;margin-left:auto;margin-right:auto;width:100%}
+}
+
+/* ta liste : grosses cases, ligne entière touchable */
+#rv .rv-chk{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:44px;cursor:pointer}
+#rv .rv-chk input{width:24px;height:24px;margin:2px 0 0;flex:none;accent-color:#34c759}
+
+/* En cours : heure de livraison estimée */
+#rv .rv-eta{font-size:17px;font-weight:600;margin:4px 0 8px}
+#rv .rv-eta.tard{color:#ff9500}
+#rv .rv-eta.ok{color:#34c759}
+
+/* onglets sur une seule ligne, à toutes les tailles */
+#rv .rv-nav{flex-wrap:nowrap}#rv .rv-nav .rv-navb{flex:1 1 auto;min-width:0;font-size:13px}
+#rv .rvw-grille,#rv .rvw-scene,#rv .rvw-cote{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* grands écrans (iPad, PC) */
+@media (min-width:900px){
+  #rv .rv-in{max-width:min(96vw,1500px)}
+  #rv .rv-nav{max-width:720px;width:100%;margin-left:auto;margin-right:auto}
+  #rv .rv-nav .rv-navb{font-size:15px}
+  /* Revue : la vidéo à gauche, les post-its à droite */
+  #rv .rvw-grille{display:grid;grid-template-columns:420px minmax(0,1fr);gap:24px;align-items:start}
+  #rv .rvw-grille .rvw-cadre{width:min(100%,max(240px,calc((100vh - 440px) * 9 / 16)));width:min(100%,max(240px,calc((100svh - 440px) * 9 / 16)))}
+  #rv .rvw-cote .rvw-ctrl{width:100%}
+  #rv .rvw-head a.rv-dl{margin-left:auto}
+  #rv .rvw-cote{position:sticky;top:72px;max-height:calc(100vh - 90px);max-height:calc(100svh - 90px);overflow-y:auto;padding:2px}
+  #rv .rvw-cote>*{flex:none}
+  #rv .rvw-liste,#rv #videos,#rv #termine-jours{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-items:start}
+  #rv #todo:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  #rv #todo>*{grid-column:1/-1}#rv #todo>.rv-card{grid-column:auto}
+}
+#rv .rvw-scene .rvw-envoyer{width:min(100%,420px);align-self:center}
+#rv .rvw-qui{display:grid;grid-template-columns:2fr 1fr;gap:8px;width:min(100%,420px);align-self:center}
+#rv .rvw-qui label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px;min-width:0}
+#rv .rvw-qui select{width:100%;min-width:0}
+
+/* onglet Créer */
+#rv .rv-navb{font-size:13px}
+@media (max-width:420px){#rv .rv-nav .rv-navb{font-size:12px;padding:0 2px}#rv .rv-navc,#rv .rv-navn{margin-left:2px}}
+#rv #mk-form{display:flex;flex-direction:column;gap:14px}#rv #mk-form [hidden]{display:none}
+#rv .mk-grille{display:flex;flex-direction:column;gap:16px}
+#rv .mk-puces{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}#rv .mk-puces legend,#rv .mk-ch{font-size:13px;color:var(--mut)}#rv .mk-puces legend{margin-bottom:6px}
+#rv .mk-puce{position:relative}#rv .mk-puce input{position:absolute;opacity:0;inset:0}
+#rv .mk-puce span{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--fill);font-weight:600;font-size:15px}
+#rv .mk-puce input:checked+span{background:var(--tx);color:var(--bg)}#rv .mk-puce input:focus-visible+span{outline:3px solid rgba(0,122,255,.55)}
+#rv .mk-ch{display:flex;flex-direction:column;gap:4px;min-width:0}#rv .mk-ch .rv-input,#rv .mk-ch .rv-area{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--sep)}
+#rv .mk-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#rv .mk-case{display:flex;gap:10px;align-items:center;min-height:44px}#rv .mk-case input{width:22px;height:22px}
+@media (min-width:900px){#rv .mk-grille{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
+#rv .rvw-scene .rvw-finale{background:var(--fill);color:var(--tx)}
+#rv .rvw-scene .rvw-finale[aria-pressed="true"]{background:#34c759;color:#fff}
+#rv .rvw-finale{background:var(--fill);color:var(--tx)}
+#rv .rvw-finale[aria-pressed="true"]{background:#34c759;color:#fff}
+#rv .rv-pill.s-final{background:rgba(0,122,255,.16);color:#007aff}
+@media (prefers-color-scheme:dark){#rv .rv-pill.s-final{color:#4da3ff}}

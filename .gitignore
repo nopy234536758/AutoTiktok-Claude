@@ -35,3 +35,10 @@ __pycache__/
 # Your own sound effects (only the README is tracked)
 sfx/*
 !sfx/README.md
+
+# Dashboard: never commit live data, secrets or uploaded videos
+dashboard/data/*
+!dashboard/data/.gitkeep
+dashboard/env
+dashboard/media*
+!dashboard/static/icons/*.png

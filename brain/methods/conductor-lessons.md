@@ -61,6 +61,14 @@
   `tools/backup_memory.sh` builds the archive and refuses to finish if it finds a secret
   (file names or token-like strings). Upload the archive wherever the user wants and keep the last
   14 or so. Silent unless it fails.
+- **Keep the always-loaded files short.** `brain/log.md` and `brain/tasks.md` are loaded into every
+  session: once they grow to hundreds of lines, every message costs more and old items get mixed
+  with current ones. `tools/log_rotation.py` (run by the `bin/session-start` hook) moves old log
+  entries and ticked tasks to archive files; nothing is deleted.
+- **Turn repeated mistakes into guardrails.** A rule in the memory is not always applied.
+  `brain/known-mistakes.tsv` lists patterns (a command that contains something, a brief that lacks
+  something) and `bin/guardrails` adds a one-line reminder before the matching command or brief.
+  It never blocks; add a line each time the user has to repeat a correction.
 - **The vault wins.** The user edits notes too: always re-read the file before rewriting it.
 
 ## Safety and guardrails
@@ -112,6 +120,19 @@
   monetised account, run a short compliance checklist: original or clearly transformed content,
   rights to clips and music, facts verified, length rule met; check the account's eligibility or
   violations page at each review.
+- **Exports that lag.** Videos exported at a high bitrate (10-16 Mbps) were reported as stuttering
+  on every phone after the platform's re-encode, while ~6 Mbps H.264 level 4.2 files played fine.
+  Put the export settings in every editing brief (`brain/templates/edit-brief.md`).
+- **Voice-overs: no dead air.** TTS voices leave long gaps between sentences and often read too
+  slowly for short videos. Cut every silence longer than 0.3 s, speed the voice up a little when it
+  drags (`tools/voice_derush.py --speed 1.1`), and end the video right after the last word.
+- **Safe zones.** Subtitles under the caption or behind the buttons are unreadable. Check a contact
+  sheet with the interface zones drawn on it (`tools/delivery_check.py`) before each delivery.
+- **Measure before delivering.** A short automatic check (duration, size, bitrate, loudness,
+  silent tail) catches what the user would otherwise have to point out by hand every time.
+- **Renders that eat all the RAM** froze the PC twice. `bin/heavy` caps the memory of each heavy task
+  (exit code 137 = killed by the cap: render in chunks) and logs each task, so that after a crash
+  `bin/session-start` says what was interrupted.
 - **Delivering big files.** Telegram caps bot uploads at 50 MB and recompresses media. Deliver
   full-quality renders by a direct transfer (e.g. Tailscale Taildrop, LocalSend) and send only a
   one-line confirmation on Telegram.

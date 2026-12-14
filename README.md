@@ -26,30 +26,52 @@ no art direction, no recipes, no scripts and no account data. You plug in your o
 | --- | --- |
 | `CLAUDE.md` | Template of the conductor's rules: queue, one heavy task at a time, log, prudence, N1/N2/N3 levels, second brain, phones = human behaviour. Fill the `<...>` placeholders. |
 | `.claude/agents/` | 7 sub-agents: `sorter` (Haiku), `scriptwriter` (Opus), `fact-checker`, `editor` (N1/N2), `expert-editor` (N3, Opus), `archivist` (turns past sessions into recipes), `style-analyst` (turns a creator's reference videos into a recipe). |
-| `.claude/settings.json` | Sonnet by default, medium effort, `sudo` and `rm -rf` denied, busy/idle hooks for naps. |
+| `.claude/settings.json` | Sonnet by default, medium effort, `sudo` and `rm -rf` denied, busy/idle hooks for naps, `guardrails` and `session-start` hooks. |
 | `bin/jarvis` | Control command: `start`, `stop`, `restart`, `attach`, `status`, `nap`, `import`, `pair`, `save`. |
 | `bin/jarvis-loop` | Runs Claude Code with the Telegram channel in auto mode and restarts it if it stops. |
 | `bin/jarvis-hook` | Hook that records busy/idle state (used by the nap system). |
-| `bin/heavy` | Queue for heavy commands: `bin/heavy ffmpeg …` waits its turn and runs at low priority. |
+| `bin/heavy` | Queue for heavy commands: `bin/heavy ffmpeg …` waits its turn and runs at low priority. Warns when a disk is almost full, caps each task's memory (`HEAVY_MEM_MAX`, default 4G, through a systemd user scope) and logs start, end and exit code in `.jarvis/heavy.log`. |
+| `bin/guardrails` | `PreToolUse` hook: compares each command and each sub-agent brief with `brain/known-mistakes.tsv` (mistakes already made) and adds a one-line reminder. Never blocks. |
+| `bin/session-start` | `SessionStart` hook: keeps `brain/log.md` and `brain/tasks.md` short (`tools/log_rotation.py`) and reports heavy tasks interrupted by a crash or killed by the memory cap. |
 | `bin/import-sessions` | Imports the memory and condensed history of your existing Claude Code sessions (secrets masked). |
 | `bin/cron-guard` | Session-start hook: session crons die on every restart or nap, so it keeps reminding Jarvis to recreate the reminders listed in `brain/reminders.md` until it is done. |
 | `tools/backup_memory.sh` | Archives the vault, `CLAUDE.md`, `.claude/`, `bin/`, `tools/` and the auto memory for a daily off-site backup; refuses if it finds a secret file or a token-like string. |
+| `tools/delivery_check.py` | Check before delivering a video: duration, 1080x1920, frame rate, bitrate, H.264 level, loudness, true peak, silent tail, plus a contact sheet with the TikTok interface zones drawn in red. Writes `<video>.check.txt` with the md5. Never blocks. |
+| `tools/voice_derush.py` | Voice-over clean-up: silences longer than 0.3 s brought back to 0.3 s, optional speed-up without pitch change (`--speed 1.1`), loudness normalisation. |
+| `tools/log_rotation.py` | Moves old log entries and ticked tasks to `brain/log-archive/` and `brain/tasks-archive.md` (never deletes), so the files loaded in every session stay short. |
 | `tools/publish_alert.py` | Runs outside the session (systemd timer): Telegram warning if a post listed in `brain/publishing-schedule.md` is not ticked 20 minutes after its time. Set `TELEGRAM_CHAT_ID` in `config.env`. See `brain/methods/reliability.md`. |
+| `dashboard/` | Optional web dashboard (Python standard library) to follow tasks and review deliveries from a phone or a PC; ships empty. Setup in [`dashboard/README.md`](dashboard/README.md). |
 | `systemd/` | Autostart, nap check and scheduled-post alert every 5 minutes (user units). |
 | `install.sh` | Guided installer: checks prerequisites and asks before installing anything, `config.env`, Telegram bot + plugin, starts Jarvis and pairs your account. |
 | `brain/setup.md` | First-run checklist that Jarvis fills with you on Telegram (language, accounts, goal, phones, voice, art direction). |
 | `tools/phone/human.py` | Human-paced phone control for Android (adb) and iPhone (WDA): open an app by its icon, scroll the feed, switch account, type key by key, close; stops on captchas. |
 | `tools/iphone/` | `start_wda.sh` (start WebDriverAgent over USB), `wda.py` (tiny WDA client), `unlock.py` (passcode from a secret file). |
 | `tools/style/analyze_refs.py` | Measures reference videos: cuts (ffmpeg scene detection), shot lengths, loudness, words per second, transcript (optional faster-whisper), hook and shot frames. Used by `style-analyst`. |
-| `tools/localsend_send.py` | Send a file to a phone on your LAN with the LocalSend v2 protocol (stdlib only, optional client certificate for iOS). |
+| `tools/localsend_send.py` | Send a file to a phone on your LAN with the LocalSend v2 protocol (stdlib only; creates the client certificate that iOS and recent Android versions require, if `openssl` is installed). |
 | `tools/tiktok/clip_server.py` | ⚠️ Last-resort helper to put a whole text in an Android clipboard. **Not human behaviour**: pasting full captions looks like a bot to TikTok and can trigger captchas. Prefer typing key by key; use only if typing fails. |
 | `sfx/` | Empty folder for your own sound effects (check the licences, see its README). |
 | `prompts/phones.md` | The brief to give every phone sub-agent. |
 | `brain/` | Empty Obsidian vault: home, queue, reminders, log, templates, generic methods (account warm-up, reading stats, safe publishing, phone pitfalls, lessons from daily use). |
+| `brain/known-mistakes.tsv` | Guardrail rules read by `bin/guardrails` (tab-separated: tool, `contains`/`missing`, regex, reminder). Starts with generic rules (delete only in `trash/`, export bitrate, heavy commands outside `bin/heavy`, editing briefs without export settings, delivery check, safe zones or voice-over rule). Add a line each time you have to repeat a correction. |
+| `brain/templates/edit-brief.md` | Template of an editing brief: goal, inputs, feedback, account rules, export settings, voice-over rule, final check and report format. |
 | `brain/methods/conductor-lessons.md` | Lessons from running the system every day: organisation, restarts and reminders, memory and backup, guardrails, token and credit consumption, method, export and audio pitfalls. |
 | `brain/methods/autopilot-mode.md` | Opt-in autopilot while you sleep: a script left unanswered for 30 minutes counts as approved (voice + edit, never publishing), overnight queue, wake-up after a usage-limit reset, fallback model, hard limits. |
 | `brain/methods/publishing-on-phone.md` | Safe publishing protocol: one tap then wait and screenshot, caption checked word for word, options proven by screenshot, link checked, never delete (edit or set private). |
 | `brain/methods/phone-pitfalls.md` | adb and WebDriverAgent pitfalls met in practice (lying lock state, moving pattern grid, invisible keyboard, laggy taps, WDA freezes, `pkill -f` killing its own shell…). |
+
+## Editing quality checks
+
+Three things that users otherwise point out by hand after every delivery:
+
+1. **Voice-over**: `python3 tools/voice_derush.py voice.mp3 voice_clean.wav [--speed 1.1]` cuts every
+   silence longer than 0.3 s and speeds up a voice that drags. The video ends right after the last word.
+2. **Export**: 1080x1920, H.264 High level 4.2, about 6 Mbps (`-b:v 6M -maxrate 7M -bufsize 12M`),
+   AAC, `+faststart`. Much higher bitrates were seen to stutter on phones after TikTok's re-encode.
+3. **Final check**: `python3 tools/delivery_check.py out.mp4 [--min-duration 60] [--fps 60]`, then
+   look at `out_zones.jpg` (subtitles must stay out of the red zones).
+
+The `editor` and `expert-editor` agents do all three by themselves, and `brain/templates/edit-brief.md`
+repeats them in every brief, because sub-agents do not see Jarvis's memory.
 
 ## Prerequisites
 
@@ -260,6 +282,9 @@ Ce dépôt ne contient que le **système** : aucune direction artistique, aucune
 - **Importer une DA d'une ancienne session** : « importe ma session sur X » → Jarvis liste les sessions Claude Code passées (date, titre, 1er message), vous choisissez, l'`archivist` en tire la recette.
 - **Modules conseillés** : studio-script, earshot, banques de sons gratuites (licences à vérifier), dossier `sfx/` pour vos sons.
 - **Retours d'expérience** : `brain/methods/conductor-lessons.md` (organisation, rappels perdus au redémarrage, sauvegarde, garde-fous, consommation de tokens et de crédits), `brain/methods/publishing-on-phone.md` (publier sans erreur : un seul tap puis capture, description vérifiée, jamais de suppression) et `brain/methods/phone-pitfalls.md` (pièges adb et WebDriverAgent). Outils : `bin/cron-guard` (rappels à recréer après un redémarrage, liste dans `brain/reminders.md`) et `tools/backup_memory.sh` (sauvegarde quotidienne qui refuse les secrets).
+- **Contrôle qualité des montages** : `tools/voice_derush.py` (silences de plus de 0,3 s coupés, voix accélérée si elle traîne), export ~6 Mbps H.264 level 4.2 (au-delà, saccades sur TikTok), `tools/delivery_check.py` avant chaque livraison (durée, débit, volume, silence final, planche des zones masquées par l'interface). Modèle de brief : `brain/templates/edit-brief.md`.
+- **Garde-fous et mémoire courte** : `bin/guardrails` rappelle les erreurs déjà commises (`brain/known-mistakes.tsv`, une ligne par erreur répétée) avant chaque commande ou brief ; `bin/session-start` archive le vieux journal et les tâches cochées (`tools/log_rotation.py`, rien n'est supprimé) et signale les rendus interrompus ; `bin/heavy` plafonne la mémoire de chaque rendu et tient un journal.
+- **Tableau de bord** (optionnel) : `dashboard/`, livré vide, voir son README.
 - **Mode autopilote** (à activer vous-même) : `brain/methods/autopilot-mode.md`. Un script sans réponse au bout de 30 minutes vaut validation pour la voix et le montage (jamais pour la publication), file de nuit, réveil après la remise à zéro de la limite, modèle de secours, limites strictes.
 - **Avertissements** : respectez les conditions d'utilisation de TikTok, la détection de robots est
   réelle (captcha → on s'arrête), n'utilisez que vos propres comptes, à vos risques et périls.

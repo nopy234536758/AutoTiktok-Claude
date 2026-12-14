@@ -1,0 +1,14 @@
+# Guardrails taken from real mistakes. Read by bin/guardrails (PreToolUse hook, never blocks).
+# Columns separated by TAB: tool	condition	regex (Python)	reminder shown to Jarvis
+# tool: Bash, or Agent:<regex on the sub-agent name>. condition: contains | missing.
+# Add a line each time the user had to point out the same mistake twice (on top of the memory).
+Bash	contains	(^|[;&|]\s*)rm\s(?![^;&|]*(trash/|/tmp/claude-))	Delete nothing outside trash/ or your temp folder: move it to trash/ instead (rule 8).
+Bash	contains	am start[^;&|]*(musically|trill|tiktok)	Open the app by tapping its icon, not with am start (phones = human behaviour).
+Bash	contains	input text[^;&|]*%(23|2C)	adb input text does not decode %23/%2C: only %s works (for a space). Type key by key with human.py.
+Bash	contains	(-b:v|-maxrate)\s*(9|[1-9][0-9])(\.\d+)?[Mm]\b	Exports above ~8 Mbps lag on TikTok after its re-encode: aim for 6M, maxrate 7M, H.264 level 4.2.
+Bash	contains	^\s*(ffmpeg\b(?![^;&|]*-frames:v 1)|whisper\b|python3?\s+\S*(render|edit|assemble)\S*\.py)	Heavy command outside bin/heavy: go through bin/heavy (rule 3; parallel renders crash the PC).
+Bash	contains	(cat|less|head|tail|scp|curl|rsync)[^;&|]*autotiktok-secrets	Never print or send a secret (rule 8).
+Agent:editor	missing	6\s?M(bps)?\b	Brief without export bitrate: 1080x1920, ~6 Mbps (maxrate 7M), H.264 level 4.2.
+Agent:editor	missing	delivery_check	Brief without final check: ask for tools/delivery_check.py + Read of the safe-zone sheet before delivering.
+Agent:editor	missing	(?i)safe.?zones?|zones?\b	Brief without safe zones: texts and subtitles out of the bottom 22 %, the top 7 % and the right-hand buttons.
+Agent:editor	missing	(?i)silences?|derush	Brief without the voice-over rule: cut silences longer than 0.3 s and speed up a slow voice (tools/voice_derush.py).

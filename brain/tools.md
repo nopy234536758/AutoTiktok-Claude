@@ -15,6 +15,15 @@
 ## LocalSend — send a file to a phone on the LAN
 - `python3 tools/localsend_send.py <file> [ip] [--name <part of the device name>]`
 
+## Before delivering a video
+- `python3 tools/delivery_check.py out.mp4 [--min-duration 60] [--fps 60]`: duration, size, bitrate,
+  H.264 level, loudness, true peak, silent tail, and a safe-zone sheet (`out_zones.jpg`) to look at.
+  Writes `out.mp4.check.txt` with the md5 (recognise the right file when publishing).
+
+## Voice-over clean-up
+- `python3 tools/voice_derush.py voice.mp3 voice_clean.wav [--speed 1.1]`: silences > 0.3 s brought
+  back to 0.3 s, optional speed-up without pitch change, loudnorm -16 LUFS. Never touches the input.
+
 ## Voice-over
 - `<your TTS tool, voice IDs and daily credit cap>`
 

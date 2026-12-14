@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<meta name="referrer" content="no-referrer">
+<title>Jarvis · studio</title>
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="apple.css">
+<link rel="stylesheet" href="plus.css">
+<link rel="stylesheet" href="revue.css">
+</head>
+<body>
+<div class="rv" id="rv"><div class="rv-in">
+<div class="rv-top"><span class="rv-tag"><img class="rv-logo" src="/icons/icon-192.png" width="32" height="32" alt="Jarvis" decoding="async">Jarvis · studio</span><span class="rv-per">argent · to-do · en cours · revue</span></div>
+<nav class="rv-nav" id="menu" role="tablist" aria-label="Sections">
+<button type="button" class="rv-navb" role="tab" data-page="argent" aria-selected="true" aria-controls="argent">Argent</button>
+<button type="button" class="rv-navb" role="tab" data-page="creer" aria-selected="false" aria-controls="creer">Créer</button>
+<button type="button" class="rv-navb" role="tab" data-page="todo" aria-selected="false" aria-controls="todo">To-do<span class="rv-navc" data-draw="nb_afaire"></span></button>
+<button type="button" class="rv-navb" role="tab" data-page="encours" aria-selected="false" aria-controls="encours">En cours<span class="rv-navc" data-draw="nb_encours"></span></button>
+<button type="button" class="rv-navb" role="tab" data-page="revue" aria-selected="false" aria-controls="revue">Revue<span class="rv-navn"></span></button>
+</nav>
+<section class="rv-page" id="argent" role="tabpanel" aria-label="Argent">
+<h1 class="rv-h" id="titre">Combien ça rapporte</h1>
+<div class="rv-seg rv-seg5" id="granularite" role="tablist" aria-label="Période">
+<button type="button" class="rv-tab" role="tab" data-gran="jour" aria-selected="false">Jour</button>
+<button type="button" class="rv-tab" role="tab" data-gran="semaine" aria-selected="false">Semaine</button>
+<button type="button" class="rv-tab" role="tab" data-gran="mois" aria-selected="true">Mois</button>
+<button type="button" class="rv-tab" role="tab" data-gran="annee" aria-selected="false">Année</button>
+<button type="button" class="rv-tab" role="tab" data-gran="total" aria-selected="false">Total</button>
+</div>
+<div class="rv-rail" id="curseur" role="tablist" aria-label="Choisir la période"></div>
+<div class="rv-chips" id="chaines" role="group" aria-label="Afficher ou masquer une chaîne"></div>
+<p class="rv-ctx" id="contexte"><span class="rv-ctx-all">Touche une chaîne pour la masquer : tous les chiffres se recalculent.</span><span class="rv-ctx-sans" hidden>Chiffres sans <b data-draw="sans">—</b>.</span><button type="button" class="rv-reset" id="tout" hidden>Tout réafficher</button></p>
+
+<section class="rv-sec" id="vue-mois" role="tabpanel" aria-label="Période choisie" hidden>
+<div class="rv-hero" id="total-mois"><p class="rv-hero-l" data-draw="lab_m">—</p>
+<div class="rv-big dash-skeleton" data-draw="hero_m">—</div>
+<p class="rv-hero-p" data-draw="per_m">—</p>
+<div class="rv-share" data-draw="barre_m" aria-hidden="true"></div></div>
+<p class="rv-say" id="resume-mois" data-draw="say_m"><b data-draw="leader_m">—</b> fait <b><span data-draw="lpart_m">—</span> %</b> des revenus <span data-draw="mname_m">—</span>.</p>
+<p class="rv-cav" data-draw="cav_m" hidden></p>
+<div class="rv-tiles" id="chiffres-mois">
+<div class="rv-tile"><p class="rv-tile-l" data-draw="t1l_m">Meilleur jour</p><p class="rv-tile-v"><span data-draw="best_m">—</span> <span data-cur></span></p><p class="rv-tile-s"><span data-draw="t1s_m">le </span><b data-draw="bestd_m">—</b></p></div>
+<div class="rv-tile"><p class="rv-tile-l" data-draw="t2l_m">Par jour</p><p class="rv-tile-v"><span data-draw="t2v_m" hidden></span><span data-draw="t2e_m"><span data-draw="moy_m">—</span> <span data-cur></span></span></p><p class="rv-tile-s" data-draw="t2s_m">en moyenne</p></div>
+<div class="rv-tile"><p class="rv-tile-l">Tendance</p><p class="rv-tile-v"><span data-draw="tend_m">—</span></p><p class="rv-tile-s" data-draw="tendl_m">—</p></div>
+</div>
+<div class="rv-card" id="chaines-mois"><h2 class="rv-card-h">Par chaîne <span data-draw="chname_m">—</span></h2><div class="rv-list" data-draw="chaines_m"></div></div>
+<div class="rv-card" id="jours-mois"><h2 class="rv-card-h"><b class="rv-card-t" data-draw="gtitre_m">Jour par jour</b> <span>touche une barre</span></h2><div class="rv-chart dash-skeleton" data-draw="graph_m"></div></div>
+</section>
+
+<section class="rv-sec" id="vue-all" role="tabpanel" aria-label="Total" hidden>
+<div class="rv-hero" id="total-all"><p class="rv-hero-l">Total gagné</p>
+<div class="rv-big dash-skeleton" data-draw="hero_all">—</div>
+<p class="rv-hero-p" data-draw="per_all">—</p>
+<div class="rv-share" data-draw="barre_all" aria-hidden="true"></div></div>
+<p class="rv-say" id="resume-all"><b data-draw="leader_all">—</b> fait <b><span data-draw="lpart_all">—</span> %</b> de tout ce qui est rentré.</p>
+<div class="rv-tiles" id="chiffres-all">
+<div class="rv-tile"><p class="rv-tile-l">Meilleur jour</p><p class="rv-tile-v"><span data-draw="best_all">—</span> <span data-cur></span></p><p class="rv-tile-s">le <b data-draw="bestd_all">—</b></p></div>
+<div class="rv-tile"><p class="rv-tile-l">Par jour</p><p class="rv-tile-v"><span data-draw="moy_all">—</span> <span data-cur></span></p><p class="rv-tile-s">en moyenne sur <b data-draw="nj_all">—</b> jours</p></div>
+<div class="rv-tile"><p class="rv-tile-l">Tendance</p><p class="rv-tile-v"><span data-draw="tend_all">—</span></p><p class="rv-tile-s">7 derniers jours contre les 7 d’avant</p></div>
+</div>
+<div class="rv-card" id="mois-graph"><h2 class="rv-card-h">Par mois <span>touche une barre · trait = cumul</span></h2><div class="rv-chart dash-skeleton" data-draw="graph_all"></div></div>
+<div class="rv-card" id="mois"><h2 class="rv-card-h">Mois par mois <span>touche pour ouvrir</span></h2><div class="rv-mrows" data-draw="mois_rows"></div></div>
+<div class="rv-card" id="chaines-all"><h2 class="rv-card-h">Par chaîne <span>sur toute la période</span></h2><div class="rv-list" data-draw="chaines_all"></div></div>
+</section>
+
+<details class="rv-note" id="note"><summary>D’où viennent ces chiffres</summary>
+<p data-draw="note_argent">Montants exacts, jour par jour, relevés sur les tableaux de bord des plateformes.</p></details>
+</section>
+
+<section class="rv-page" id="encours" role="tabpanel" aria-label="En cours" hidden>
+<h1 class="rv-h" id="titre-encours">Ce qui avance</h1>
+<p class="rv-say">Ce que les agents font en ce moment. Les retours se donnent dans Revue.</p>
+<div class="rv-groups dash-skeleton" id="videos" data-draw="encours"></div>
+</section>
+
+<section class="rv-page" id="todo" role="tabpanel" aria-label="To-do" hidden>
+<h1 class="rv-h" id="titre-todo">La to-do</h1>
+<p class="rv-say" id="resume-todo"><b><span data-draw="td_reste">—</span> à faire</b>, <span data-draw="td_cours">—</span> en cours, <span data-draw="td_fait">—</span> terminées.</p>
+<form class="rv-form" id="todo-form"><input class="rv-input" type="text" name="texte" maxlength="200" placeholder="Ajouter une ligne…" aria-label="Nouvelle ligne" autocomplete="off" enterkeyhint="done"><button type="submit" class="rv-add">Ajouter</button></form>
+<p class="rv-err" id="todo-err" hidden>Ça n’a pas été enregistré. Réessaie.</p>
+<div class="rv-card" id="todo-user"><h2 class="rv-card-h">À toi <span>tu coches</span></h2><ul class="rv-todo dash-skeleton" data-draw="todo_user"></ul></div>
+<div class="rv-card" id="todo-afaire"><h2 class="rv-card-h">À faire <span>Jarvis les fait avancer</span></h2><ul class="rv-todo dash-skeleton" data-draw="todo_afaire"></ul></div>
+</section>
+
+<section class="rv-page" id="creer" role="tabpanel" aria-label="Créer" hidden>
+<h1 class="rv-h">Video Maker</h1>
+<div class="mk-grille">
+<form class="rv-card" id="mk-form">
+<fieldset class="mk-puces" id="mk-chaines"><legend>Chaîne</legend></fieldset>
+<fieldset class="mk-puces"><legend>Script</legend><label class="mk-puce"><input type="radio" name="type" value="original" required checked><span>Original</span></label><label class="mk-puce"><input type="radio" name="type" value="kakashi" required><span>Remake</span></label></fieldset>
+<div id="mk-ref-bloc"><label class="mk-ch">Vidéo de référence<input class="rv-input" name="reference" placeholder="https://…" autocomplete="off" type="url"></label></div>
+<div id="mk-sujet-bloc"><label class="mk-ch">Sujet<input class="rv-input" name="sujet" placeholder="Vide = Jarvis en propose 3" autocomplete="off"></label></div>
+<label class="mk-case"><input type="checkbox" name="valider_script" checked> Je valide le script avant la voix</label>
+<div class="mk-deux"><label class="mk-ch">Voix ElevenLabs<select class="rv-input rv-select" name="voix" id="mk-voix"><option value="auto">Celle de la chaîne</option><option value="ma-voix">Ma voix (je l’enregistre)</option></select></label><label class="mk-ch">Musique<select class="rv-input rv-select" name="musique" id="mk-musique"><option value="hasard">Au hasard</option><option value="sans">Sans musique</option><option value="autre">Autre (lien ou nom)</option></select></label></div>
+<div id="mk-musique-autre"><label class="mk-ch">Quelle musique ?<input class="rv-input" name="musique_autre" placeholder="Lien ou nom" autocomplete="off"></label></div>
+<div class="mk-deux"><label class="mk-ch">Modèle<select class="rv-input rv-select" name="modele"><option value="">Au choix de Jarvis</option><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option><option value="fable">Fable</option></select></label><label class="mk-ch">Effort<select class="rv-input rv-select" name="effort"><option value="">Normal</option><option value="low">Faible</option><option value="medium">Moyen</option><option value="high">Élevé</option><option value="xhigh">Très élevé</option><option value="max">Max</option></select></label></div>
+<div class="mk-deux"><label class="mk-ch">Durée<select class="rv-input rv-select" name="duree"><option value="60-75 s">60 à 75 s</option><option value="75-90 s">75 à 90 s</option><option value="libre">Libre</option></select></label><label class="mk-ch">Livraison voulue<input class="rv-input" name="heure" placeholder="" autocomplete="off" type="time"></label></div>
+<label class="mk-ch">Style<input class="rv-input" name="style" placeholder="Vide = recette de la chaîne ; sinon lien à copier" autocomplete="off"></label>
+<label class="mk-ch">Clips à mettre absolument<textarea class="rv-area" name="clips" rows="3" maxlength="3000" placeholder="Un lien par ligne"></textarea></label>
+<label class="mk-ch">Note libre<textarea class="rv-area" name="note" rows="3" maxlength="1000" placeholder="Hook, choses à éviter…"></textarea></label>
+<button type="submit" class="rv-add" id="mk-go">Lancer la vidéo</button>
+<p class="rv-envoye" id="mk-ok" role="status" hidden>Commande envoyée ✓</p>
+<p class="rv-err" id="mk-err" role="alert" hidden></p>
+</form>
+<div class="rv-card"><h2 class="rv-card-h">Mes commandes</h2><ul class="rv-todo" id="mk-liste"></ul></div>
+</div>
+</section>
+<section class="rv-page" id="revue" role="tabpanel" aria-label="Revue" hidden>
+<div id="rvw-accueil">
+<h1 class="rv-h">Revue</h1>
+<h2 class="rvw-section">Scripts à revoir</h2>
+<p class="rv-cav">Choisis un script, puis surligne un passage pour y coller un post-it.</p>
+<div class="rvw-liste" id="rvs-liste"></div>
+<h2 class="rvw-section">Vidéos à revoir</h2>
+<p class="rv-cav">Choisis une vidéo, puis touche l’image pour poser un post-it, ou choisis une forme et dessine la zone.</p>
+<div class="rvw-liste" id="rvw-liste"></div>
+</div>
+<div id="rvw-vue" hidden>
+<div class="rvw-head"><button type="button" class="rvw-retour" id="rvw-retour">‹ Vidéos</button></div>
+<h1 class="rv-h rvw-titre" id="rvw-titre"></h1>
+<div class="rvw-grille">
+<div class="rvw-scene">
+<div class="rv-seg rvw-mode" id="rvw-mode" role="tablist" aria-label="Type de post-it">
+<button type="button" class="rv-tab" role="tab" data-mode="point" aria-selected="true">Point</button>
+<button type="button" class="rv-tab" role="tab" data-mode="rect" aria-selected="false">Rectangle</button>
+<button type="button" class="rv-tab" role="tab" data-mode="ellipse" aria-selected="false">Ellipse</button>
+<button type="button" class="rv-tab" role="tab" data-mode="trait" aria-selected="false">Pinceau</button>
+<button type="button" class="rv-tab" role="tab" data-mode="dessin" aria-selected="false">Dessin</button>
+</div>
+<div class="rvw-cadre" id="rvw-cadre">
+<video id="rvw-video" playsinline webkit-playsinline preload="metadata"></video>
+<div class="rvw-calque" id="rvw-calque" aria-label="Toucher pour mettre en pause et poser un post-it"></div>
+</div>
+<div class="rvw-outils" id="rvw-outils" role="toolbar" aria-label="Outils de dessin" hidden>
+<button type="button" class="rvw-crayon rvw-c-jaune" data-c="jaune" aria-label="Crayon jaune" aria-pressed="true"></button>
+<button type="button" class="rvw-crayon rvw-c-rouge" data-c="rouge" aria-label="Crayon rouge" aria-pressed="false"></button>
+<button type="button" class="rvw-crayon rvw-c-bleu" data-c="bleu" aria-label="Crayon bleu" aria-pressed="false"></button>
+<button type="button" class="rvw-crayon rvw-c-noir" data-c="noir" aria-label="Crayon noir" aria-pressed="false"></button>
+<button type="button" class="rvw-crayon rvw-c-blanc" data-c="blanc" aria-label="Crayon blanc" aria-pressed="false"></button>
+<button type="button" class="rvw-b" data-o="gomme" aria-pressed="false">Gomme</button>
+<button type="button" class="rvw-b" data-o="defaire" disabled>↶ Défaire</button>
+<button type="button" class="rvw-b" data-o="effacer">Tout effacer</button>
+<button type="button" class="rvw-b" data-o="fond" aria-pressed="false">Fond blanc</button>
+<p class="rv-cav">Dessine ce que tu veux à la place. La gomme enlève le trait touché.</p>
+</div>
+<div class="rvw-qui">
+<label>Retouche par <select class="rv-input rv-select" id="rvw-modele"><option value="">Au choix de Jarvis</option><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option><option value="fable">Fable</option></select></label>
+<label>Effort <select class="rv-input rv-select" id="rvw-effort"><option value="">Normal</option><option value="low">Faible</option><option value="medium">Moyen</option><option value="high">Élevé</option><option value="xhigh">Très élevé</option><option value="max">Max</option></select></label>
+</div>
+<button type="button" class="rv-add rvw-envoyer" id="rvw-envoyer">Envoyer mes retours</button>
+<p class="rv-envoye rvw-etat" id="rvw-etat" role="status" hidden></p>
+<button type="button" class="rv-add rvw-envoyer rvw-finale" id="rvw-finale" aria-pressed="false">Marquer comme version finale à poster</button>
+</div>
+<div class="rvw-cote">
+<div class="rvw-ctrl">
+<p class="rvw-temps" id="rvw-temps" title="minutes:secondes:image (60 images par seconde)"><b id="rvw-t">00:00:00</b> <span id="rvw-d">00:00:00</span></p>
+<div class="rvw-ligne" id="rvw-ligne" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+<div class="rvw-rail" id="rvw-rail"><div class="rvw-fait" id="rvw-fait"></div><div class="rvw-reperes" id="rvw-reperes" aria-hidden="true"></div><div class="rvw-tete" id="rvw-tete"></div></div>
+</div>
+<div class="rvw-boutons">
+<button type="button" class="rvw-cb" data-sec="-5" aria-label="Reculer de 5 secondes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6 6 12l6 6M19 6l-6 6 6 6"/></svg><span>−5 s</span></button>
+<button type="button" class="rvw-cb" data-img="-1" aria-label="Image précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6M7 6v12"/></svg><span>−1 image</span></button>
+<button type="button" class="rvw-cb rvw-joue" id="rvw-joue" aria-label="Lire">▶︎</button>
+<button type="button" class="rvw-cb" data-img="1" aria-label="Image suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6M17 6v12"/></svg><span>+1 image</span></button>
+<button type="button" class="rvw-cb" data-sec="5" aria-label="Avancer de 5 secondes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6 6 6-6 6M5 6l6 6-6 6"/></svg><span>+5 s</span></button>
+</div>
+</div>
+<form class="rv-card rvw-compo" id="rvw-compo" hidden>
+<p class="rvw-cquand" id="rvw-cquand"></p>
+<textarea class="rv-area" id="rvw-ctexte" maxlength="500" rows="3" placeholder="Ce qui ne va pas ici… (le micro du clavier marche aussi)" aria-label="Texte du post-it"></textarea>
+<div class="rvw-acts"><button type="button" class="rvw-b" id="rvw-cannule">Annuler</button><button type="submit" class="rvw-b rvw-b-ok" id="rvw-cok">Poser le post-it</button></div>
+</form>
+<p class="rv-err" id="rvw-err" hidden></p>
+<div class="rv-card"><h2 class="rv-card-h">Post-its <span id="rvw-nbnotes"></span></h2><ol class="rvw-notes" id="rvw-notes"></ol></div>
+</div>
+</div>
+</div>
+<div id="rvs-vue" hidden>
+<div class="rvs-head"><button type="button" class="rvw-retour" id="rvs-retour">‹ Scripts</button></div>
+<h1 class="rv-h rvw-titre" id="rvs-titre"></h1>
+<p class="rv-cav">Surligne un passage, puis touche « Coller un post-it ». Touche un surlignage pour retrouver sa note.</p>
+<div class="rvs-grille">
+<div class="rv-card rvs-texte" id="rvs-texte"></div>
+<div class="rvs-cote" id="rvs-cote">
+<form class="rv-card rvw-compo" id="rvs-compo" hidden>
+<p class="rvw-cquand" id="rvs-cquand"></p>
+<blockquote class="rvs-cite" id="rvs-ccite"></blockquote>
+<textarea class="rv-area" id="rvs-ctexte" maxlength="500" rows="3" placeholder="Ce qu’il faut changer ici… (le micro du clavier marche aussi)" aria-label="Texte du post-it"></textarea>
+<div class="rvw-acts"><button type="button" class="rvw-b" id="rvs-cannule">Annuler</button><button type="submit" class="rvw-b rvw-b-ok" id="rvs-cok">Poser le post-it</button></div>
+</form>
+<p class="rv-err" id="rvs-err" role="alert" hidden></p>
+<div class="rv-card"><h2 class="rv-card-h">Post-its <span id="rvs-nbnotes"></span></h2><ol class="rvw-notes" id="rvs-notes"></ol></div>
+<div class="rvw-qui">
+<label>Retouche par <select class="rv-input rv-select" id="rvs-modele"><option value="">Au choix de Jarvis</option><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option><option value="fable">Fable</option></select></label>
+<label>Effort <select class="rv-input rv-select" id="rvs-effort"><option value="">Normal</option><option value="low">Faible</option><option value="medium">Moyen</option><option value="high">Élevé</option><option value="xhigh">Très élevé</option><option value="max">Max</option></select></label>
+</div>
+<button type="button" class="rv-add rvw-envoyer" id="rvs-envoyer">Envoyer mes retours</button>
+<p class="rv-envoye rvw-etat" id="rvs-etat" role="status" hidden></p>
+<button type="button" class="rv-add rvw-envoyer rvw-finale" id="rvs-final" aria-pressed="false">Marquer comme script final</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div class="rvs-barre" id="rvs-barre" hidden><button type="button" class="rv-add" id="rvs-coller">Coller un post-it</button></div>
+</div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="revue.js"></script>
+<script src="scripts.js"></script>
+<script src="maker.js"></script>
+</body>
+</html>

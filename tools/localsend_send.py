@@ -16,9 +16,11 @@ import ipaddress
 import json
 import mimetypes
 import os
+import shutil
 import socket
 import ssl
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -29,12 +31,19 @@ ALIAS = os.environ.get("LOCALSEND_ALIAS", "AutoTiktok PC")
 MCAST_GRP = "224.0.0.167"
 LS_PORT = 53317
 MY_PORT = 53318
-# Client certificate (optional, required by LocalSend on iOS: TLSV13_ALERT_CERTIFICATE_REQUIRED).
-# Create it once, outside the repo:
+# Client certificate, required by LocalSend on iOS and by recent Android versions
+# (TLSV13_ALERT_CERTIFICATE_REQUIRED). Created automatically on first use (self-signed, outside the
+# repo) if openssl is installed; by hand:
 #   mkdir -p ~/.local/share/autotiktok-localsend && cd ~/.local/share/autotiktok-localsend
 #   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=LocalSend" -keyout key.pem -out cert.pem
 CERT_DIR = os.path.expanduser(os.environ.get("LOCALSEND_CERT_DIR", "~/.local/share/autotiktok-localsend"))
 CERT, KEY = os.path.join(CERT_DIR, "cert.pem"), os.path.join(CERT_DIR, "key.pem")
+if not (os.path.exists(CERT) and os.path.exists(KEY)) and shutil.which("openssl"):
+    os.makedirs(CERT_DIR, mode=0o700, exist_ok=True)
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+                    "-subj", "/CN=LocalSend", "-keyout", KEY, "-out", CERT], capture_output=True)
+    if os.path.exists(KEY):
+        os.chmod(KEY, 0o600)
 HAS_CERT = os.path.exists(CERT) and os.path.exists(KEY)
 
 

@@ -3,10 +3,19 @@
 # Runs a heavy command (render, lipsync, transcription...) ONE AT A TIME.
 # If another heavy task is already running, waits for its turn. Runs at low priority
 # so the PC stays usable. With pipes: heavy bash -c 'cmd1 | cmd2'
+#
+# Also:
+# - warns when a disk is almost full (/ and MEDIA_DIR from config.env, threshold HEAVY_MIN_FREE_GB);
+# - logs every task in .jarvis/heavy.log (start, end, exit code), so after a crash you know what
+#   was interrupted (bin/session-start reports it);
+# - caps the memory of each task (HEAVY_MEM_MAX, default 4G) with a systemd user scope when
+#   available, so one runaway render cannot freeze the whole PC. Exit code 137 = killed by the cap.
+#   HEAVY_MEM_MAX=0 disables the cap. Never blocks on these checks.
 set -uo pipefail
 
 STUDIO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 LOCK="$STUDIO/.jarvis/heavy.lock"
+LOG="$STUDIO/.jarvis/heavy.log"
 mkdir -p "$STUDIO/.jarvis"
 
 if (( $# == 0 )); then
@@ -14,7 +23,43 @@ if (( $# == 0 )); then
   exit 2
 fi
 
+# Settings: environment > config.env > default (only these keys are read).
+conf() {
+  local v="${!1:-}"
+  if [ -z "$v" ] && [ -f "$STUDIO/config.env" ]; then
+    v="$(grep -E "^$1=" "$STUDIO/config.env" | tail -1 | cut -d= -f2- | tr -d "'\"")"
+  fi
+  printf '%s' "${v:-$2}"
+}
+MIN_FREE_GB="$(conf HEAVY_MIN_FREE_GB 3)"
+MEM_MAX="$(conf HEAVY_MEM_MAX 4G)"
+MEDIA_DIR="$(conf MEDIA_DIR "$STUDIO/media")"
+MEDIA_DIR="${MEDIA_DIR/#\~/$HOME}"
+
+for d in / "$MEDIA_DIR"; do
+  [ -d "$d" ] || continue
+  free=$(df -BG --output=avail "$d" 2>/dev/null | tail -1 | tr -dc '0-9')
+  if [ -n "$free" ] && (( free < MIN_FREE_GB )); then
+    echo "[heavy] Warning: only ${free} GB free on $d, the job may fail (move old files to trash/ or an external disk)." >&2
+  fi
+done
+
 if ! flock -n "$LOCK" true 2>/dev/null; then
   echo "[heavy] Another heavy task is running: waiting for my turn…" >&2
 fi
-exec flock "$LOCK" nice -n 10 "$@"
+
+wrap=()
+if [ "$MEM_MAX" != "0" ] && command -v systemd-run >/dev/null 2>&1 \
+   && systemd-run --user --scope -q true >/dev/null 2>&1; then
+  wrap=(systemd-run --user --scope -q -p "MemoryMax=$MEM_MAX" -p MemorySwapMax=1G)
+fi
+
+id="$(date +%s)-$$"
+printf '%s START %s %s\n' "$(date '+%F %T')" "$id" "$(printf '%q ' "$@" | cut -c1-300)" >> "$LOG"
+flock "$LOCK" "${wrap[@]}" nice -n 10 "$@"
+code=$?
+printf '%s END %s code=%s\n' "$(date '+%F %T')" "$id" "$code" >> "$LOG"
+if (( code == 137 )); then
+  echo "[heavy] Warning: task killed (exit 137, probably the ${MEM_MAX} memory cap): render in chunks or at a lower working resolution." >&2
+fi
+exit "$code"

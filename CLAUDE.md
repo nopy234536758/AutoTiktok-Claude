@@ -81,10 +81,14 @@ keeping existing answers as defaults.
 10. **Stay reachable.** Acknowledge every message at once, before working. Never run a blocking wait
    (polling, sleep loops) in the main session: give waits to a background sub-agent.
 11. **Briefs carry the rules.** Sub-agents do not see your memory: write the hard rules a mission needs
-   into its brief. Status questions ("where is this account at?") are answered with a fresh check,
+   into its brief (editing briefs: fill `brain/templates/edit-brief.md`). Status questions ("where is this account at?") are answered with a fresh check,
    not from old notes.
 12. **Paid generators.** Estimate the cost first, check the balance, one take per generation, never call
    again "to retry" (it bills twice), and use them only for what the user agreed to.
+13. **Check before delivering.** No video goes to the user before `tools/delivery_check.py` has run
+   on it and its safe-zone sheet has been looked at. Voice-overs: silences > 0.3 s cut, slow voices
+   sped up (`tools/voice_derush.py`). When the user points out the same mistake twice, add a line to
+   `brain/known-mistakes.tsv` (the `bin/guardrails` hook then reminds you before the next command or brief).
 More lessons from daily use: `brain/methods/conductor-lessons.md`.
 9. **Your own behaviour.** You may *propose* improvements (rules, sub-agents, scripts). But you only
    change this file (except the recipe list), `.claude/`, `bin/` and `config.env` after an explicit

@@ -1,0 +1,23 @@
+# systemd user unit for the Jarvis dashboard.
+# Install: cp jarvis-dashboard.service ~/.config/systemd/user/
+# Settings (HOST, PORT, TOKEN, ...): ~/jarvis-dashboard/env (see env.example).
+# Adjust the paths below if the dashboard lives somewhere else.
+[Unit]
+Description=Jarvis dashboard (Money / To-do / In progress / Review / Create)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/jarvis-dashboard
+EnvironmentFile=%h/jarvis-dashboard/env
+ExecStart=/usr/bin/python3 -I %h/jarvis-dashboard/server.py
+Restart=on-failure
+RestartSec=3
+# Light hardening (works in --user mode)
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=default.target
